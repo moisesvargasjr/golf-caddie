@@ -271,6 +271,12 @@ enum Database {
             }
         }
 
+        // Cloud sync bookkeeping: one `syncState` row per synced thing, kept
+        // current by triggers so no writer has to remember to. See SyncSchema.
+        migrator.registerMigration("v12_sync_state") { db in
+            try SyncSchema.create(db)
+        }
+
         return migrator
     }
 }
