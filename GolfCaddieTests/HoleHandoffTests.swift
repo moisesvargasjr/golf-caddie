@@ -167,6 +167,16 @@ final class HoleHandoffTests: XCTestCase {
         XCTAssertEqual(c.currentHole?.holeNumber, 3)
     }
 
+    func testAHoleMappedOnThePhoneCountsAsNext() throws {
+        let c = try startedRound() // three holes in the catalog
+        try TestDatabase.seedLocalAnchor(courseId: courseId, holeNumber: 4, tee: GeoPoint(lat: 10.0106, lng: -20))
+        c.goToHole(3)
+        try swing(c, 10.0072, 0)
+        try swing(c, 10.0099, 5)
+        try swing(c, 10.0106, 10)
+        XCTAssertEqual(c.currentHole?.holeNumber, 4)
+    }
+
     func testAPuttTappedWhileTheWatchStillShowedTheLeftHole() throws {
         let c = try startedRound()
         try playHoleOne(c)

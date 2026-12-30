@@ -619,8 +619,11 @@ final class RoundController {
         lastAutoMove = AutoMove(from: hole.holeNumber, to: next)
     }
 
+    /// In the catalog, or mapped on this phone.
     private func isOnLinkedCourse(_ number: Int) -> Bool {
         curatedCourseId.flatMap { try? CourseDataRepository.course(byId: $0) }?.hole(number) != nil
+            || GlassesStateMapper.teeCoordinate(courseId: curatedCourseId, holeNumber: number) != nil
+            || GlassesStateMapper.greenCoordinate(courseId: curatedCourseId, holeNumber: number) != nil
     }
 
     /// The lowest hole of this round with tracked strokes that was left without
