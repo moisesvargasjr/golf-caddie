@@ -109,7 +109,8 @@ enum HoleFraming {
 
     /// Frame any set of points (the live map adds "you"; course mode every hole).
     static func fit(points: [CLLocationCoordinate2D], unobstructedRect: CGRect, in windowSize: CGSize,
-                    heading: CLLocationDirection, padding: CGFloat = HoleFraming.padding) -> HoleFrame? {
+                    heading: CLLocationDirection, padding: CGFloat = HoleFraming.padding,
+                    minimumSpan: Double = HoleFraming.minimumSpanMeters) -> HoleFrame? {
         let valid = points.filter(CLLocationCoordinate2DIsValid)
         guard let origin = valid.first, windowSize.width > 0, windowSize.height > 0 else { return nil }
         let target = withHeadroom(padded(usableRect(unobstructedRect, in: windowSize), by: padding))
@@ -119,7 +120,7 @@ enum HoleFraming {
         let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
         let minU = us.min() ?? 0, maxU = us.max() ?? 0
 
-        let floor = minimumSpanMeters / Double(min(target.width, target.height))
+        let floor = minimumSpan / Double(min(target.width, target.height))
         let metersPerPoint = max((maxX - minX) / Double(target.width),
                                  (maxU - minU) / Double(target.height), floor)
 
