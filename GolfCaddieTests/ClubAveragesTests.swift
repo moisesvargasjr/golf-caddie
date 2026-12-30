@@ -1,19 +1,16 @@
-import CoreLocation
 import GRDB
 import XCTest
 @testable import GolfCaddie
 
-/// Covers per-club averaging, sample-count threshold, GPS-skip behavior, and
-/// the manual `invalidate()` path.
+/// Club yardages from tracked shots: the right club gets the distance, bad
+/// shots don't move it, and the golfer's own number wins.
 ///
-/// **Not covered:** the 60-second cache TTL. Asserting that would require
-/// clock injection, which isn't worth its weight on a solo pre-monetization
-/// product. The `invalidate()` test below proves the recompute path works;
-/// real-world TTL drift is a non-issue for an in-play overlay.
+/// Not covered: the 60-second cache (it would need an injected clock).
 @MainActor
 final class ClubAveragesTests: XCTestCase {
-
     private var queue: DatabaseQueue!
+    /// 0.001° of latitude ≈ 111 m ≈ 121.6 yd.
+    private let step = 0.001
 
     override func setUpWithError() throws {
         queue = try TestDatabase.makeInMemory()
@@ -27,94 +24,93 @@ final class ClubAveragesTests: XCTestCase {
         queue = nil
     }
 
-    func test_returnsNil_belowMinSamples() throws {
-        // One pair of shots → one distance sample → below default minSamples=3.
+    /// A hole whose shots sit at `lats` (degrees), each hit with its club.
+    private func seedHole(_ number: Int, _ shots: [(lat: Double?, club: String?)]) throws {
         let round = try TestDatabase.seedRound()
-        let hole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 1)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 1, lat: 0.0, lng: 0.0, club: nil)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 2, lat: 0.001, lng: 0.0, club: "driver")
-
-        XCTAssertNil(ClubAverages.shared.average(for: "driver"))
+        let hole = try TestDatabase.seedHole(roundID: round.id, holeNumber: number)
+        for (i, shot) in shots.enumerated() {
+            try TestDatabase.seedShot(holeID: hole.id, sequence: i + 1, lat: shot.lat, lng: shot.lat.map { _ in 0 },
+                                      club: shot.club, hadGPS: shot.lat != nil)
+        }
     }
 
-    func test_returnsRoundedAverage_atMinSamples() throws {
-        // Three pairs of shots, each ~111 m apart in latitude → ~121 yards each.
-        // ClubAverages attributes each pair's distance to the *next* shot's club.
-        let round = try TestDatabase.seedRound()
-        let hole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 1)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 1, lat: 0.000, lng: 0.0, club: nil)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 2, lat: 0.001, lng: 0.0, club: "driver")
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 3, lat: 0.002, lng: 0.0, club: "driver")
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 4, lat: 0.003, lng: 0.0, club: "driver")
+    private func club(_ id: String) throws -> Club { try XCTUnwrap(try ClubRepository.club(id: id)) }
 
-        let avg = ClubAverages.shared.average(for: "driver")
-        XCTAssertNotNil(avg)
-        // Each ~0.001° lat ≈ 111 m ≈ 121 yards. Allow ±2 yards for rounding/haversine.
-        XCTAssertEqual(avg!, 121, accuracy: 2)
+    func testADistanceBelongsToTheClubThatHitIt() throws {
+        for hole in 1...3 {
+            // Driver goes two steps; the 7 iron from there goes one.
+            try seedHole(hole, [(0, "driver"), (2 * step, "sevenIron"), (3 * step, "putter")])
+        }
+        XCTAssertEqual(try XCTUnwrap(ClubAverages.shared.estimate(for: "driver")).yards, 243, accuracy: 3)
+        XCTAssertEqual(try XCTUnwrap(ClubAverages.shared.estimate(for: "sevenIron")).yards, 121, accuracy: 2)
+        XCTAssertNil(ClubAverages.shared.estimate(for: "putter"), "putts have no yardage")
     }
 
-    func test_perClubSeparation() throws {
-        // Driver and 7-iron interleaved. Driver pairs are ~0.002° lat (~243 yd);
-        // 7-iron pairs are ~0.001° lat (~121 yd).
-        let round = try TestDatabase.seedRound()
-        let driverHole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 1)
-        try TestDatabase.seedShot(holeID: driverHole.id, sequence: 1, lat: 0.000, lng: 0, club: nil)
-        try TestDatabase.seedShot(holeID: driverHole.id, sequence: 2, lat: 0.002, lng: 0, club: "driver")
-        try TestDatabase.seedShot(holeID: driverHole.id, sequence: 3, lat: 0.004, lng: 0, club: "driver")
-        try TestDatabase.seedShot(holeID: driverHole.id, sequence: 4, lat: 0.006, lng: 0, club: "driver")
-
-        let ironHole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 2)
-        try TestDatabase.seedShot(holeID: ironHole.id, sequence: 1, lat: 0.000, lng: 0, club: nil)
-        try TestDatabase.seedShot(holeID: ironHole.id, sequence: 2, lat: 0.001, lng: 0, club: "sevenIron")
-        try TestDatabase.seedShot(holeID: ironHole.id, sequence: 3, lat: 0.002, lng: 0, club: "sevenIron")
-        try TestDatabase.seedShot(holeID: ironHole.id, sequence: 4, lat: 0.003, lng: 0, club: "sevenIron")
-
-        let driver = ClubAverages.shared.average(for: "driver")
-        let iron = ClubAverages.shared.average(for: "sevenIron")
-
-        XCTAssertNotNil(driver)
-        XCTAssertNotNil(iron)
-        XCTAssertEqual(driver!, 243, accuracy: 3)
-        XCTAssertEqual(iron!, 121, accuracy: 2)
+    func testTooFewShotsGiveNoEstimate() throws {
+        try seedHole(1, [(0, "driver"), (2 * step, "driver"), (4 * step, "putter")])
+        XCTAssertNil(ClubAverages.shared.estimate(for: "driver"))
+        XCTAssertEqual(ClubAverages.shared.yards(for: try club("driver")), 235, "falls back to the starting yardage")
     }
 
-    func test_skipsShotsWithoutGPS() throws {
-        // Plant 3 pairs but mark the middle "next" shot as hadGPS=false with nil
-        // lat/lng. Recompute should skip that pair entirely.
-        let round = try TestDatabase.seedRound()
-        let hole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 1)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 1, lat: 0.000, lng: 0, club: nil)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 2, lat: 0.001, lng: 0, club: "driver")
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 3, lat: nil, lng: nil, club: "driver", hadGPS: false)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 4, lat: 0.003, lng: 0, club: "driver")
-
-        // Only 1 valid pair remains for driver (1→2). minSamples=3 → nil.
-        XCTAssertNil(ClubAverages.shared.average(for: "driver"))
-        // With minSamples=1, the surviving pair averages out.
-        XCTAssertNotNil(ClubAverages.shared.average(for: "driver", minSamples: 1))
+    func testAShotLoggedHundredsOfMilesAwayIsIgnored() throws {
+        for hole in 1...3 { try seedHole(hole, [(0, "driver"), (2 * step, "putter")]) }
+        try seedHole(4, [(0, "driver"), (6, "putter")])
+        let estimate = try XCTUnwrap(ClubAverages.shared.estimate(for: "driver"))
+        XCTAssertEqual(estimate.yards, 243, accuracy: 3)
+        XCTAssertEqual(estimate.samples, 3)
     }
 
-    func test_invalidate_forcesRecompute() throws {
-        let round = try TestDatabase.seedRound()
-        let hole = try TestDatabase.seedHole(roundID: round.id, holeNumber: 1)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 1, lat: 0.000, lng: 0, club: nil)
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 2, lat: 0.001, lng: 0, club: "driver")
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 3, lat: 0.002, lng: 0, club: "driver")
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 4, lat: 0.003, lng: 0, club: "driver")
+    func testShotsWithoutALocationAreSkipped() throws {
+        for hole in 1...3 { try seedHole(hole, [(0, "driver"), (nil, "sevenIron"), (3 * step, "putter")]) }
+        XCTAssertNil(ClubAverages.shared.estimate(for: "driver"))
+        XCTAssertNil(ClubAverages.shared.estimate(for: "sevenIron"))
+    }
 
-        let first = ClubAverages.shared.average(for: "driver")
-        XCTAssertNotNil(first)
+    func testExcludedShotsDontCount() throws {
+        for hole in 1...3 { try seedHole(hole, [(0, "driver"), (2 * step, "putter")]) }
+        let ids = try queue.read { db in try Shot.filter(Column("club") == "driver").fetchAll(db).map(\.id) }
+        try ShotRepository.setExcluded(ids, at: Date())
+        XCTAssertNil(ClubAverages.shared.estimate(for: "driver"))
+    }
 
-        // Mutate the seeded data: add another pair at double the distance, which
-        // would shift the average upward IF the cache is bypassed.
-        try TestDatabase.seedShot(holeID: hole.id, sequence: 5, lat: 0.005, lng: 0, club: "driver")
+    func testPracticeSwingsAndMishitsDontDragItDown() throws {
+        let estimate = try XCTUnwrap(ClubAverages.estimate(
+            distances: [1, 3, 8, 20, 95, 100, 104, 108, 110], kind: .iron))
+        XCTAssertEqual(estimate.samples, 5)
+        XCTAssertEqual(estimate.yards, 108)
+    }
 
-        // Without invalidate, cache returns stale value.
-        XCTAssertEqual(ClubAverages.shared.average(for: "driver"), first)
+    func testNoBelievableDistances() {
+        XCTAssertNil(ClubAverages.estimate(distances: [], kind: .wood))
+        XCTAssertNil(ClubAverages.estimate(distances: [738_173, 751_589, 9_000], kind: .iron))
+        XCTAssertNil(ClubAverages.estimate(distances: [5, 6, 7], kind: .putter))
+    }
 
+    func testTheGolfersOwnNumberWins() throws {
+        for hole in 1...3 { try seedHole(hole, [(0, "driver"), (2 * step, "putter")]) }
+        var driver = try club("driver")
+        XCTAssertEqual(ClubAverages.shared.yards(for: driver), 243, accuracy: 3)
+        driver.manualYards = 210
+        try ClubRepository.save(driver)
+        XCTAssertEqual(ClubAverages.shared.yards(for: try club("driver")), 210)
+    }
+
+    func testInvalidateForcesARecompute() throws {
+        for hole in 1...3 { try seedHole(hole, [(0, "driver"), (step, "putter")]) }
+        let first = try XCTUnwrap(ClubAverages.shared.estimate(for: "driver"))
+        for hole in 4...9 { try seedHole(hole, [(0, "driver"), (2 * step, "putter")]) }
+        XCTAssertEqual(ClubAverages.shared.estimate(for: "driver"), first, "cached")
         ClubAverages.shared.invalidate()
-        let after = ClubAverages.shared.average(for: "driver")
-        XCTAssertNotNil(after)
-        XCTAssertGreaterThan(after!, first!)
+        XCTAssertGreaterThan(try XCTUnwrap(ClubAverages.shared.estimate(for: "driver")).yards, first.yards)
+    }
+
+    func testEditorHint() {
+        let estimate = ClubAverages.Estimate(yards: 109, samples: 72)
+        XCTAssertEqual(ClubYardageText.hint(usesOwn: false, estimate: nil),
+                       "Used until this club has a few tracked shots.")
+        XCTAssertEqual(ClubYardageText.hint(usesOwn: true, estimate: estimate),
+                       "Your shots say 109 yards (72 shots). Your number is used instead.")
+        XCTAssertEqual(ClubYardageText.hint(usesOwn: false, estimate: estimate),
+                       "Your shots say 109 yards (72 shots), so that is used, not the number above.")
     }
 }

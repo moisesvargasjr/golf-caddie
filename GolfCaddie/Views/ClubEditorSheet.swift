@@ -31,6 +31,8 @@ struct ClubEditorSheet: View {
     @State private var shortName: String
     @State private var kind: ClubKind
     @State private var yardsText: String
+    /// Always use the typed number, whatever the shots say.
+    @State private var usesOwnYards: Bool
     @State private var actionError: String?
     @State private var showDeleteConfirm = false
 
@@ -54,12 +56,14 @@ struct ClubEditorSheet: View {
             _shortName = State(initialValue: "")
             _kind = State(initialValue: .iron)
             _yardsText = State(initialValue: String(Club.defaultYards(for: .iron)))
+            _usesOwnYards = State(initialValue: false)
             others = active
         case .edit(let club):
             _name = State(initialValue: club.name)
             _shortName = State(initialValue: club.shortName)
             _kind = State(initialValue: club.kind)
-            _yardsText = State(initialValue: String(club.defaultYards))
+            _yardsText = State(initialValue: String(club.manualYards ?? club.defaultYards))
+            _usesOwnYards = State(initialValue: club.manualYards != nil)
             others = active.filter { $0.id != club.id }
         }
     }
@@ -121,12 +125,13 @@ struct ClubEditorSheet: View {
                             kindMenu
                         }
 
-                        section("Default carry") {
+                        section("Yardage") {
                             carryField
+                            ownYardsToggle
                             if (parsedYards ?? 0) <= 0 {
                                 problemText("Enter a number of yards")
                             }
-                            hint("Shown on the watch until this club has real shot history.")
+                            hint(ClubYardageText.hint(usesOwn: usesOwnYards, estimate: estimate))
                         }
 
                         if let actionError {
@@ -257,6 +262,19 @@ struct ClubEditorSheet: View {
         .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
     }
 
+    private var ownYardsToggle: some View {
+        Toggle(isOn: $usesOwnYards) {
+            Text("Always use this number")
+                .font(AppFont.bodyLarge)
+                .foregroundStyle(palette.ink)
+        }
+        .tint(palette.flag)
+    }
+
+    private var estimate: ClubAverages.Estimate? {
+        editedClub.flatMap { ClubAverages.shared.estimate(for: $0.id) }
+    }
+
     private func problemLines(_ list: [ClubValidation.Problem]) -> some View {
         ForEach(list.map(\.editorCopy), id: \.self) { line in
             problemText(line)
@@ -329,7 +347,8 @@ struct ClubEditorSheet: View {
         club.name = t.name
         club.shortName = t.shortName
         club.kind = kind
-        club.defaultYards = yards
+        club.manualYards = usesOwnYards ? yards : nil
+        if !usesOwnYards { club.defaultYards = yards }
         do {
             try ClubRepository.save(club) // shortName unique index is the backstop
             ClubCatalog.shared.invalidate()
@@ -350,6 +369,19 @@ struct ClubEditorSheet: View {
         } catch {
             actionError = "Couldn't delete: \(error.localizedDescription)"
         }
+    }
+}
+
+// MARK: - Yardage copy
+
+/// What the number in the editor does (pure; unit-tested).
+enum ClubYardageText {
+    static func hint(usesOwn: Bool, estimate: ClubAverages.Estimate?) -> String {
+        guard let estimate else {
+            return usesOwn ? "Used for suggestions." : "Used until this club has a few tracked shots."
+        }
+        let shots = "Your shots say \(estimate.yards) yards (\(estimate.samples) shots)"
+        return usesOwn ? "\(shots). Your number is used instead." : "\(shots), so that is used, not the number above."
     }
 }
 

@@ -57,6 +57,9 @@ extension RoundMapScreen {
             nextShotText: isViewingLive && mode.tracksShots
                 ? "\(shots.count + 1) · \(live?.currentClub?.shortName ?? "—") · NEXT" : nil,
             selectedShotTitle: selected.map { selectedTitle($0, in: shots) },
+            selectedShotHasLater: selected != nil && selected?.id != shots.last?.id,
+            unfinishedHole: state == .live && mode.tracksShots ? live?.unfinishedHoleNumber() : nil,
+            needsFinish: needsFinish(state),
             clubs: clubChips(selected: selected),
             clubListTitle: selected.map { "SHOT \($0.sequenceNumber)" } ?? (isViewingLive ? "NEXT SHOT" : "TAP A SHOT"),
             clubListHighlighted: selected != nil,
@@ -69,7 +72,8 @@ extension RoundMapScreen {
                                                      penaltyStrokes: session?.penaltyStrokes ?? 0,
                                                      putts: puttsChoice, par: par,
                                                      asksTeeShot: asksTeeShot, teeShot: teeShotChoice),
-            finishConfirmTitle: PuttsQuestionModel.confirmTitle(holeNumber: holeNumber),
+            finishConfirmTitle: needsFinish(state) ? "Save hole \(holeNumber) ›"
+                : PuttsQuestionModel.confirmTitle(holeNumber: holeNumber),
             entry: entryDraft,
             entryTitle: "Score for hole \(holeNumber)",
             entrySummary: entryDraft.summary(par: par),
@@ -97,6 +101,12 @@ extension RoundMapScreen {
             roundActionsTitle: roundActionsTitle,
             offersCourseMap: offersCourseMap
         )
+    }
+
+    /// A tracked hole of the live round that was left without finishing it.
+    private func needsFinish(_ state: HolePanelState) -> Bool {
+        live != nil && state == .pastTracked && mode.tracksShots && session?.hole?.confirmedAt == nil
+            && !(session?.shots.isEmpty ?? true)
     }
 
     /// Tracking Finish asks the tee shot on a par 4 or 5 (casual's score grid
@@ -198,7 +208,7 @@ extension RoundMapScreen {
     private func clubChips(selected: Shot?) -> [ClubChipModel] {
         let activeID: String? = selected != nil ? selected?.club : live?.currentClub?.id
         return clubs.map { club in
-            let carry = ClubAverages.shared.average(for: club.id) ?? club.defaultYards
+            let carry = ClubAverages.shared.yards(for: club)
             return ClubChipModel(club: club,
                                  carryText: carry > 0 ? "\(units.format(yards: carry).value)" : nil,
                                  isActive: club.id == activeID)

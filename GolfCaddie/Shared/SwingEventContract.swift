@@ -218,6 +218,9 @@ struct IdentifiedCommand: Codable, Equatable {
     var sentAt: Double? = nil
     /// Watch GPS at the tap (MARK / putt). nil = old watch build or no fix.
     var fix: WatchFix? = nil
+    /// The hole the watch was showing at the tap, so a Finish meant for a hole
+    /// the phone has already moved on from lands on that hole. nil = old watch.
+    var hole: Int? = nil
 }
 
 /// The single watch → phone payload type — a tagged union so one decode path
@@ -245,11 +248,13 @@ struct WatchToPhoneMessage: Codable, Equatable {
     /// action = one id); pass an explicit `id` to reproduce a logical command on
     /// a resend (the same envelope re-sent keeps its id, so the phone dedups it).
     static func command(
-        _ command: WatchCommand, id: UUID = UUID(), sentAt: Date? = Date(), fix: WatchFix? = nil
+        _ command: WatchCommand, id: UUID = UUID(), sentAt: Date? = Date(), fix: WatchFix? = nil,
+        hole: Int? = nil
     ) -> WatchToPhoneMessage {
         WatchToPhoneMessage(kind: .command, swing: nil,
                             command: IdentifiedCommand(id: id, command: command,
-                                                       sentAt: sentAt?.timeIntervalSince1970, fix: fix))
+                                                       sentAt: sentAt?.timeIntervalSince1970, fix: fix,
+                                                       hole: hole))
     }
 
     /// The watch's current position, streamed to the phone (B35) so phone-
@@ -285,6 +290,9 @@ struct WatchClub: Codable, Equatable, Identifiable {
     /// falls back to the "Pt" match) and an old watch ignores the extra key —
     /// contract stays v1.
     var isPutter: Bool? = nil
+    /// Only suggested for a hole's first stroke (the driver). Optional =
+    /// additive, like `isPutter`.
+    var teeOnly: Bool? = nil
     var id: String { short }
 }
 
@@ -335,6 +343,9 @@ struct PhoneStateUpdate: Codable, Equatable {
     /// Full (non-putt) strokes tracked on the current hole — pre-fills the
     /// watch's Finish Hole score. Optional = additive.
     var holeFullShots: Int? = nil
+    /// An earlier hole with strokes that was left without finishing it, so the
+    /// watch can say so. Optional = additive.
+    var unfinishedHole: Int? = nil
 
     var holeShotCount: Int { strokes.count }
     /// Shots + penalty strokes — what the hole will score.

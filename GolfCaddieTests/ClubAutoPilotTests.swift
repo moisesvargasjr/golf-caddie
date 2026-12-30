@@ -54,4 +54,15 @@ final class ClubAutoPilotTests: XCTestCase {
         XCTAssertNil(pilot.update(hole: 1, strokeCount: 0, yards: nil, clubs: clubs, currentShort: "Dr"))
         XCTAssertNil(pilot.update(hole: 1, strokeCount: 0, yards: 150, clubs: [], currentShort: "Dr"))
     }
+
+    func testDriverIsOnlySuggestedOffTheTee() {
+        let bag = [WatchClub(short: "Dr", name: "Driver", avgYards: 235, teeOnly: true),
+                   WatchClub(short: "3W", name: "3 Wood", avgYards: 200),
+                   WatchClub(short: "7i", name: "7 Iron", avgYards: 150)]
+        var pilot = ClubAutoPilot()
+        XCTAssertEqual(pilot.update(hole: 1, strokeCount: 0, yards: 410, clubs: bag, currentShort: nil), "Dr")
+        XCTAssertEqual(pilot.update(hole: 1, strokeCount: 1, yards: 240, clubs: bag, currentShort: "Dr"), "3W")
+        XCTAssertEqual(suggestedClubIndex([bag[0]], yards: 240, isTeeShot: false), 0, "nothing else in the bag")
+        XCTAssertNil(suggestedClubIndex([], yards: 100))
+    }
 }

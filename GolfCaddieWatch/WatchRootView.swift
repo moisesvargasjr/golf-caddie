@@ -300,10 +300,15 @@ private struct YardageScreen: View {
                         .overlay(RoundedRectangle(cornerRadius: 3).stroke(WT.line, lineWidth: 1))
                 }
             }
+            if let left = s.unfinishedHole {
+                Text("H\(left) NOT FINISHED · SEE PHONE")
+                    .font(WT.mono(10)).tracking(0.6).foregroundStyle(WT.accent)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
             // The hero: yards to the green, the one number this screen exists
             // for — no caption needed. (No FRONT/BACK either: the catalog has a
             // single green point, so those were invented numbers.)
-            YardageHero(yards: r.yards, size: WT.s(84))
+            YardageHero(yards: r.yards, size: WT.s(s.unfinishedHole == nil ? 84 : 72))
                 .accessibilityLabel(r.yards.map { "\($0) yards to green" } ?? "No yardage")
             if s.isActive {
                 ClubSelector().padding(.bottom, WT.s(4))
@@ -563,7 +568,8 @@ private struct ClubSelector: View {
         if let short, let i = clubs.firstIndex(where: { $0.short == short }) { return i }
         // Same yardage the hero shows: the wrist's own, else the phone's.
         let yards = YardageReadout(caddie: caddie, phone: session.phoneState).yards
-        return suggestedClubIndex(clubs, yards: yards ?? 0) ?? 0
+        return suggestedClubIndex(clubs, yards: yards ?? 0,
+                                  isTeeShot: session.phoneState.strokes.isEmpty) ?? 0
     }
 }
 
@@ -834,7 +840,8 @@ private struct FinishHoleSheet: View {
 
     private func confirm(putts: Int) {
         WatchSession.shared.send(.command(.finishHole(putts: putts, score: score,
-                                                      teeShot: asksTeeShot ? teeShot : nil)))
+                                                      teeShot: asksTeeShot ? teeShot : nil),
+                                          hole: caddie.holeNumber))
         caddie.holeStepRequested(by: 1)
         WKInterfaceDevice.current().play(.success)
         dismiss()
@@ -1154,7 +1161,7 @@ private struct ScoreScreen: View {
 
     private func stepHole(by delta: Int, phoneCommand: WatchCommand) {
         if session.phoneState.isActive {
-            WatchSession.shared.send(.command(phoneCommand))
+            WatchSession.shared.send(.command(phoneCommand, hole: caddie.holeNumber))
             caddie.holeStepRequested(by: delta)
         } else {
             caddie.stepHole(by: delta)

@@ -344,50 +344,91 @@ enum ShotRepository {
     @discardableResult
     static func moveToHole(_ shot: Shot, holeNumber: Int) throws -> Hole {
         try Database.shared.write { db in
-            guard var moved = try Shot.fetchOne(db, key: shot.id),
-                  let source = try Hole.fetchOne(db, key: moved.holeID)
-            else { throw ShotRepositoryError.shotNotFound }
-            if source.holeNumber == holeNumber { return source }
-
-            let target: Hole
-            if let existing = try Hole
-                .filter(Column("roundID") == source.roundID && Column("holeNumber") == holeNumber)
-                .fetchOne(db) {
-                target = existing
-            } else {
-                target = Hole(id: UUID(), roundID: source.roundID, holeNumber: holeNumber,
-                              par: nil, confirmedAt: nil)
-                try target.insert(db)
-            }
-
-            try db.execute(
-                sql: """
-                UPDATE shot
-                SET sequenceNumber = sequenceNumber - 1
-                WHERE holeID = ? AND sequenceNumber > ?
-                """,
-                arguments: [source.id, moved.sequenceNumber]
-            )
-
-            let targetShots = try Shot.filter(Column("holeID") == target.id)
-                .order(Column("sequenceNumber"))
-                .fetchAll(db)
-            let position = targetShots.first { $0.timestamp > moved.timestamp }?.sequenceNumber
-                ?? ((targetShots.last?.sequenceNumber ?? 0) + 1)
-            try db.execute(
-                sql: """
-                UPDATE shot
-                SET sequenceNumber = sequenceNumber + 1
-                WHERE holeID = ? AND sequenceNumber >= ?
-                """,
-                arguments: [target.id, position]
-            )
-
-            moved.holeID = target.id
-            moved.sequenceNumber = position
-            try moved.update(db)
+            let (source, target) = try moveTarget(for: shot.id, holeNumber: holeNumber, db)
+            if source.id != target.id { try move(shot.id, from: source, to: target, db) }
             return target
         }
+    }
+
+    /// "From here on it was the next hole": moves a stroke and every later one
+    /// on its hole to another hole of the round, in one write. Penalties taken
+    /// after that stroke go too. Used when the golfer forgot to finish a hole.
+    @discardableResult
+    static func moveToHole(from shot: Shot, andLater holeNumber: Int) throws -> Hole {
+        try Database.shared.write { db in
+            let (source, target) = try moveTarget(for: shot.id, holeNumber: holeNumber, db)
+            guard source.id != target.id, let first = try Shot.fetchOne(db, key: shot.id) else { return target }
+            let tail = try Shot
+                .filter(Column("holeID") == source.id && Column("excludedAt") == nil
+                    && Column("sequenceNumber") >= first.sequenceNumber)
+                .order(Column("sequenceNumber"))
+                .fetchAll(db)
+            // Onto an empty hole they keep their order; otherwise each slots in by time.
+            let keepOrder = try Shot.filter(Column("holeID") == target.id).isEmpty(db)
+            for stroke in tail { try move(stroke.id, from: source, to: target, appending: keepOrder, db) }
+            try Penalty
+                .filter(Column("holeID") == source.id && Column("timestamp") >= first.timestamp)
+                .updateAll(db, Column("holeID").set(to: target.id))
+            return target
+        }
+    }
+
+    /// The stroke's hole and the hole it is going to (created if it hasn't been
+    /// visited). A hole marked not played was played after all, and a hole
+    /// filled in after the round ended counts as finished.
+    private static func moveTarget(for shotID: UUID, holeNumber: Int,
+                                   _ db: GRDB.Database) throws -> (source: Hole, target: Hole) {
+        guard let shot = try Shot.fetchOne(db, key: shotID),
+              let source = try Hole.fetchOne(db, key: shot.holeID)
+        else { throw ShotRepositoryError.shotNotFound }
+        if source.holeNumber == holeNumber { return (source, source) }
+        let roundEnded = try Round.fetchOne(db, key: source.roundID)?.endedAt
+        guard var target = try Hole
+            .filter(Column("roundID") == source.roundID && Column("holeNumber") == holeNumber)
+            .fetchOne(db)
+        else {
+            let created = Hole(id: UUID(), roundID: source.roundID, holeNumber: holeNumber,
+                               par: nil, confirmedAt: roundEnded)
+            try created.insert(db)
+            return (source, created)
+        }
+        let before = target
+        if target.isNotPlayed { target.scoreSource = nil }
+        if target.confirmedAt == nil { target.confirmedAt = roundEnded }
+        if target != before { try target.update(db) }
+        return (source, target)
+    }
+
+    private static func move(_ shotID: UUID, from source: Hole, to target: Hole,
+                             appending: Bool = false, _ db: GRDB.Database) throws {
+        guard var moved = try Shot.fetchOne(db, key: shotID) else { throw ShotRepositoryError.shotNotFound }
+        try db.execute(
+            sql: """
+            UPDATE shot
+            SET sequenceNumber = sequenceNumber - 1
+            WHERE holeID = ? AND sequenceNumber > ?
+            """,
+            arguments: [source.id, moved.sequenceNumber]
+        )
+
+        let targetShots = try Shot.filter(Column("holeID") == target.id)
+            .order(Column("sequenceNumber"))
+            .fetchAll(db)
+        let end = (targetShots.last?.sequenceNumber ?? 0) + 1
+        let position = appending ? end
+            : targetShots.first { $0.timestamp > moved.timestamp }?.sequenceNumber ?? end
+        try db.execute(
+            sql: """
+            UPDATE shot
+            SET sequenceNumber = sequenceNumber + 1
+            WHERE holeID = ? AND sequenceNumber >= ?
+            """,
+            arguments: [target.id, position]
+        )
+
+        moved.holeID = target.id
+        moved.sequenceNumber = position
+        try moved.update(db)
     }
 
     static func shotsForRound(_ roundID: UUID) throws -> [Shot] {

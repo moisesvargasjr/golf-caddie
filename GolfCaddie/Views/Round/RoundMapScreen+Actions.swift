@@ -23,6 +23,8 @@ extension RoundMapScreen {
             removePenalty: { id in perform("remove the penalty") { try session?.removePenalty(id) } },
             pickClub: pickClub,
             deleteSelectedShot: deleteSelectedShot,
+            moveSelectedShot: moveSelectedShot,
+            openUnfinishedHole: { if let number = live?.unfinishedHoleNumber() { go(.view(number)) } },
             doneSelection: { selectedShotID = nil },
             pickScore: { scoreDraft = scoreDraft.picking(strokes: $0) },
             pickScorePutts: { scoreDraft = scoreDraft.picking(putts: $0) },
@@ -146,15 +148,20 @@ extension RoundMapScreen {
     /// Putts → the score (full shots + penalties + putts) → confirm and move
     /// on, through the same reconciliation as the watch's Finish.
     private func confirmFinish() {
-        guard let live, let session, session.isLive else { return }
+        guard let live, let session else { return }
         let number = holeNumber
+        let isLeftHole = !session.isLive
         let fullShots = session.shots.filter { !$0.isPutt }.count
         let score = PuttsQuestionModel.score(fullShots: fullShots, penaltyStrokes: session.penaltyStrokes,
                                              putts: puttsChoice)
         let par = session.par
         let teeShot = TeeShotResult.isAsked(par: par) ? teeShotChoice : nil
         perform("finish the hole") {
-            try live.finishHole(putts: puttsChoice, score: score, teeShot: teeShot)
+            if isLeftHole {
+                try live.finishLeftHole(number, putts: puttsChoice, score: score, teeShot: teeShot)
+            } else {
+                try live.finishHole(putts: puttsChoice, score: score, teeShot: teeShot)
+            }
             question = nil
             viewedHole = nil
             let result = RoundMapFormat.resultLine(score: score, par: par, putts: puttsChoice)
@@ -248,6 +255,27 @@ extension RoundMapScreen {
             try session?.deleteShot(id)
             selectedShotID = nil
         }
+    }
+
+    /// The picked shot (and, with `andLater`, the ones after it) was played on
+    /// another hole: file it there.
+    private func moveSelectedShot(toHole number: Int, andLater: Bool) {
+        guard let session, let id = selectedShotID,
+              let index = session.shots.firstIndex(where: { $0.id == id }) else { return }
+        let count = andLater ? session.shots.count - index : 1
+        perform("move the shot") {
+            try session.moveShots(from: id, andLater: andLater, toHole: number)
+            selectedShotID = nil
+            toast = RoundToast(text: count == 1 ? "Shot moved to hole \(number)"
+                : "\(count) shots moved to hole \(number)")
+        }
+    }
+
+    /// The round moved on by itself: say so, and how to put it right.
+    func noteAutoMove() {
+        guard let move = live?.lastAutoMove else { return }
+        toast = RoundToast(text: "Playing hole \(move.to) now · hole \(move.from) still needs its putts", kind: .tip)
+        refreshRoundScore()
     }
 
     func moveShot(_ id: UUID, to coordinate: CLLocationCoordinate2D) {

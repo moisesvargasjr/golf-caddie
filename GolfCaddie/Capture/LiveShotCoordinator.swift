@@ -251,12 +251,14 @@ final class LiveShotCoordinator {
         case .advanceHole:
             // Confirm the current hole (keeping its par) and advance — mirrors
             // the glasses advance and the phone "Next" button.
+            controller?.returnToAutoLeftHole(identified.hole)
             if let hole = controller?.currentHole {
                 try? controller?.confirmHoleAndAdvance(par: hole.par)
             }
         case .previousHole:
             controller?.stepHole(by: -1)
         case let .finishHole(putts, score, teeShot):
+            controller?.returnToAutoLeftHole(identified.hole)
             let tapped = identified.sentAt.map(Date.init(timeIntervalSince1970:)) ?? now()
             _ = try? controller?.finishHole(putts: putts, score: score, teeShot: teeShot, at: tapped)
         case let .addPenalty(kind):

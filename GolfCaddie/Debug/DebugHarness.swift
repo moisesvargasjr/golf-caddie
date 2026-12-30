@@ -84,6 +84,7 @@ enum DebugHarness {
             try? controller.startRound(startingHole: startHole > 0 ? startHole : 1,
                                        clubsLeftOut: leftOut)
         }
+        if d.bool(forKey: "DebugForgotFinish") { DebugForgottenFinish.play(on: controller) }
         guard count > 0 else { return }
 
         let gap = d.double(forKey: "DebugInjectGap") > 0 ? d.double(forKey: "DebugInjectGap") : 1.0

@@ -127,4 +127,50 @@ final class MoveShotToHoleTests: XCTestCase {
         XCTAssertEqual(try ShotRepository.moveToHole(a, holeNumber: 9).id, h9.id)
         XCTAssertEqual(try ShotRepository.shotsForHole(h9.id), before)
     }
+
+    // MARK: - This and later shots
+
+    func testMovingAShotAndLaterOnesTakesTheTailAndItsPenalties() throws {
+        let round = try TestDatabase.seedRound()
+        let h4 = try TestDatabase.seedHole(roundID: round.id, holeNumber: 4)
+        let shots = try (0..<5).map { i in
+            try TestDatabase.seedShot(holeID: h4.id, sequence: i + 1, timestamp: at(Double(i) * 5))
+        }
+        let own = try TestDatabase.seedPenalty(holeID: h4.id, timestamp: at(6))
+        let later = try TestDatabase.seedPenalty(holeID: h4.id, timestamp: at(17))
+
+        let target = try ShotRepository.moveToHole(from: shots[3], andLater: 5)
+
+        XCTAssertEqual(target.holeNumber, 5)
+        XCTAssertNil(target.confirmedAt)
+        let four = try ShotRepository.shotsForHole(h4.id), five = try ShotRepository.shotsForHole(target.id)
+        XCTAssertEqual(four.map(\.id), shots.prefix(3).map(\.id))
+        XCTAssertEqual(five.map(\.id), shots.suffix(2).map(\.id))
+        assertContiguousAndTimeOrdered(four)
+        assertContiguousAndTimeOrdered(five)
+        XCTAssertEqual(try PenaltyRepository.penaltiesForHole(h4.id).map(\.id), [own.id])
+        XCTAssertEqual(try PenaltyRepository.penaltiesForHole(target.id).map(\.id), [later.id])
+    }
+
+    func testMovingOntoAHoleWithShotsMergesByTime() throws {
+        let round = try TestDatabase.seedRound()
+        let h4 = try TestDatabase.seedHole(roundID: round.id, holeNumber: 4)
+        let h5 = try TestDatabase.seedHole(roundID: round.id, holeNumber: 5)
+        try TestDatabase.seedShot(holeID: h4.id, sequence: 1, timestamp: at(0))
+        let tee = try TestDatabase.seedShot(holeID: h4.id, sequence: 2, timestamp: at(10))
+        try TestDatabase.seedShot(holeID: h4.id, sequence: 3, timestamp: at(20))
+        try TestDatabase.seedShot(holeID: h5.id, sequence: 1, timestamp: at(15))
+        try ShotRepository.moveToHole(from: tee, andLater: 5)
+        let five = try ShotRepository.shotsForHole(h5.id)
+        XCTAssertEqual(five.count, 3)
+        assertContiguousAndTimeOrdered(five)
+    }
+
+    func testMovingInAFinishedRoundCreatesAFinishedHole() throws {
+        let round = try TestDatabase.seedRound(endedAt: at(60))
+        let h4 = try TestDatabase.seedHole(roundID: round.id, holeNumber: 4, confirmedAt: at(20))
+        let shot = try TestDatabase.seedShot(holeID: h4.id, sequence: 1, timestamp: at(0))
+        XCTAssertEqual(try ShotRepository.moveToHole(from: shot, andLater: 5).confirmedAt, at(60))
+        XCTAssertEqual(try ShotRepository.moveToHole(from: shot, andLater: 5).holeNumber, 5, "already there: no change")
+    }
 }

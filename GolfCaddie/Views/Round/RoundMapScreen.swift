@@ -143,6 +143,9 @@ struct RoundMapScreen: View {
             guard id != nil else { return }
             noteGlassesFinish()
         }
+        .onChange(of: live?.lastAutoMove) { _, move in
+            if move != nil { noteAutoMove() }
+        }
         .onReceive(Self.slowTick) { _ in
             fixTick &+= 1
             if fixTick % Self.trailEveryNTicks == 0 { reloadTrail() }

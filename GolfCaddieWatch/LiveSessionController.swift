@@ -98,7 +98,7 @@ final class LiveSessionController: ObservableObject {
         }
         WatchSession.shared.$phoneState
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] state in self?.caddie.update(phoneState: state) }
+            .sink { [weak self] state in self?.phoneStateChanged(state) }
             .store(in: &cancellables)
         WatchCourseStore.shared.$courses
             .receive(on: DispatchQueue.main)
@@ -110,6 +110,18 @@ final class LiveSessionController: ObservableObject {
             .sink { [weak self] yards, phone in self?.runAutoPilot(yards: yards, phone: phone) }
             .store(in: &cancellables)
         Task { await WatchCourseStore.shared.fetchIfStale() }
+    }
+
+    private var lastUnfinishedHole: Int?
+
+    /// A tap on the wrist when the phone moved the round on because a hole was
+    /// left without finishing it.
+    private func phoneStateChanged(_ state: PhoneStateUpdate) {
+        caddie.update(phoneState: state)
+        if running, let left = state.unfinishedHole, left != lastUnfinishedHole {
+            WKInterfaceDevice.current().play(.notification)
+        }
+        lastUnfinishedHole = state.unfinishedHole
     }
 
     /// A phone round owns hole, club and shots; without one the watch runs on
