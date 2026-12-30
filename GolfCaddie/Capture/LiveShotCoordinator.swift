@@ -244,7 +244,9 @@ final class LiveShotCoordinator {
                 try? controller?.updateShotClub(id: uuid, club: nil)
             }
         case .puttPlusOne:
-            try? controller?.addPuttFromWatch(late: watchTap(identified))
+            try? controller?.onAutoLeftHole(identified.hole) {
+                try controller?.addPuttFromWatch(late: watchTap(identified))
+            }
         case let .clubChange(shortName, epoch):
             lastWatchClubEpoch = max(lastWatchClubEpoch, epoch)
             try? controller?.setCurrentClubFromGlasses(shortName: shortName)
@@ -265,7 +267,9 @@ final class LiveShotCoordinator {
             // Unknown kind (mismatched builds) still costs a stroke — "other".
             let type = PenaltyType(rawValue: kind) ?? .other
             let tapped = identified.sentAt.map(Date.init(timeIntervalSince1970:)) ?? now()
-            try? controller?.addPenaltyToCurrentHole(type: type, at: tapped)
+            try? controller?.onAutoLeftHole(identified.hole) {
+                try controller?.addPenaltyToCurrentHole(type: type, at: tapped)
+            }
         }
     }
 

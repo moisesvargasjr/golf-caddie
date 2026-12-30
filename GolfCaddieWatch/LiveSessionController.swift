@@ -154,6 +154,15 @@ final class LiveSessionController: ObservableObject {
         return WatchSession.shared.outstandingMessages == 0 ? phoneCount : max(phoneCount, localFullShots)
     }
 
+    /// Strokes on the hole the WATCH is on. The phone's list is the previous
+    /// hole's while the watch is ahead of it, so a new tee would not look like one.
+    var strokesOnHole: Int {
+        let sentHere = tallyHole == caddie.holeNumber ? localFullShots : 0
+        guard !caddie.holeIsAheadOfPhone else { return sentHere }
+        let phoneCount = WatchSession.shared.phoneState.strokes.count
+        return WatchSession.shared.outstandingMessages == 0 ? phoneCount : max(phoneCount, sentHere)
+    }
+
     private func noteFullShotSent() {
         if tallyHole != caddie.holeNumber { tallyHole = caddie.holeNumber; localFullShots = 0 }
         localFullShots += 1
@@ -189,7 +198,7 @@ final class LiveSessionController: ObservableObject {
         guard running, phone.isActive else { return }
         let clubs = phone.clubs.filter { !($0.isPutter ?? ($0.short == "Pt")) }
         let pick = autoPilot.update(
-            hole: caddie.holeNumber, strokeCount: phone.strokes.count, // the watch's hole: it may be ahead of the phone's
+            hole: caddie.holeNumber, strokeCount: strokesOnHole, // the watch's hole: it may be ahead of the phone's
             yards: localYards ?? phone.distanceToGreenYards, clubs: clubs, currentShort: effectiveClubShort)
         if clubIsAuto != autoPilot.isAuto { clubIsAuto = autoPilot.isAuto }
         if let pick { applyClub(short: pick) }
@@ -208,7 +217,7 @@ final class LiveSessionController: ObservableObject {
     /// tap to catch up), so consecutive same-spot taps are real putts, not
     /// accidental double-taps (field note 2026-06-30).
     func sendPutt() {
-        WatchSession.shared.send(.command(.puttPlusOne))
+        WatchSession.shared.send(.command(.puttPlusOne, hole: caddie.holeNumber))
         WKInterfaceDevice.current().play(.success)
     }
 

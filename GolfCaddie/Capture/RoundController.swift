@@ -69,7 +69,6 @@ final class RoundController {
     private var leftAt: [UUID: Date] = [:]
 
     /// Left holes the golfer went back to: never moved on from again.
-
     @ObservationIgnored
     private var holesReturnedTo: Set<UUID> = []
 
@@ -596,17 +595,32 @@ final class RoundController {
     private func moveOnIfPlayingNextHole(swing: HoleHandoff.Swing) throws {
         guard case let .active(round, hole) = state, !isCasualMode, hole.confirmedAt == nil,
               !holesReturnedTo.contains(hole.id) else { return }
-        let next = HoleScoring.nextAfterFinish(current: hole.holeNumber, finished: finishedHoleNumbers(round.id))
+        let finished = finishedHoleNumbers(round.id)
+        let next = HoleScoring.nextAfterFinish(current: hole.holeNumber, finished: finished)
+        // Every other hole finished, or a 9-hole course: there is no next hole.
+        guard !finished.contains(next), isOnLinkedCourse(next) else { return }
         guard let misfiled = HoleHandoff.misfiledShots(
             incoming: swing, shots: currentHoleShots,
             green: GlassesStateMapper.greenCoordinate(courseId: curatedCourseId, holeNumber: hole.holeNumber),
             nextTee: GlassesStateMapper.teeCoordinate(courseId: curatedCourseId, holeNumber: next))
         else { return }
-        let first = currentHoleShots.first { $0.id == misfiled.first }
-        if let first { try ShotRepository.moveToHole(from: first, andLater: next) }
+        let moving = misfiled.compactMap { id in currentHoleShots.first { $0.id == id } }
+        let first = moving.first
+        if let first {
+            if currentHoleShots.suffix(moving.count).map(\.id) == misfiled {
+                try ShotRepository.moveToHole(from: first, andLater: next)
+            } else {
+                // Filed out of order: only these, not whatever sits after them.
+                for shot in moving { try ShotRepository.moveToHole(shot, holeNumber: next) }
+            }
+        }
         show(holeNumber: next)
         leftAt[hole.id] = first?.timestamp ?? swing.timestamp
         lastAutoMove = AutoMove(from: hole.holeNumber, to: next)
+    }
+
+    private func isOnLinkedCourse(_ number: Int) -> Bool {
+        curatedCourseId.flatMap { try? CourseDataRepository.course(byId: $0) }?.hole(number) != nil
     }
 
     /// The lowest hole of this round with tracked strokes that was left without
@@ -629,6 +643,22 @@ final class RoundController {
         show(holeNumber: number)
     }
 
+    /// A putt or penalty tapped on the watch while it still showed a hole the
+    /// phone had moved on from: `action` applies to that hole, and the round
+    /// stays where it is.
+    func onAutoLeftHole(_ number: Int?, _ action: () throws -> Void) rethrows {
+        let playing = currentHole?.holeNumber
+        let club = currentClub
+        returnToAutoLeftHole(number)
+        defer {
+            if let playing, currentHole?.holeNumber != playing {
+                show(holeNumber: playing)
+                currentClub = club
+            }
+        }
+        try action()
+    }
+
     /// Finish a hole that was left without finishing it, then carry on with the
     /// hole being played.
     func finishLeftHole(_ number: Int, putts: Int, score: Int, teeShot: TeeShotResult?) throws {
@@ -644,7 +674,7 @@ final class RoundController {
             show(holeNumber: playing.holeNumber)
             currentClub = club
         }
-        try finishHole(putts: putts, score: score, teeShot: teeShot, at: ended)
+        try finishHole(putts: putts, score: score, teeShot: teeShot, at: ended, advances: false)
     }
 
     /// Move a stroke (and, with `andLater`, every one after it) to another hole
@@ -718,8 +748,9 @@ final class RoundController {
     /// Returns the plan that was applied (nil without an active hole).
     @discardableResult
     func finishHole(putts: Int, score: Int, teeShot: TeeShotResult? = nil,
-                    at timestamp: Date = Date()) throws -> HoleFinishReconciler.Plan? {
-        guard case let .active(_, hole) = state else { return nil }
+                    at tapped: Date = Date(), advances: Bool = true) throws -> HoleFinishReconciler.Plan? {
+        guard case let .active(round, hole) = state else { return nil }
+        let timestamp = timeLeft(hole) ?? tapped
         // Before the confirm, which re-reads the stored row.
         if let teeShot { try HoleRepository.setTeeShot(holeID: hole.id, teeShot) }
         let plan = HoleFinishReconciler.plan(
@@ -744,7 +775,11 @@ final class RoundController {
                 latitude: nil, longitude: nil, gpsAccuracy: nil, hadGPS: false,
                 club: putter?.id, source: .watchManual, notes: nil, isPutt: true))
         }
-        try confirmHoleAndAdvance(par: hole.par)
+        if advances {
+            try confirmHoleAndAdvance(par: hole.par)
+        } else {
+            try confirm(hole, in: round, par: hole.par)
+        }
         return plan
     }
 
@@ -983,18 +1018,31 @@ final class RoundController {
 
     func confirmHoleAndAdvance(par: Int?) throws {
         guard case let .active(round, currentHole) = state else { return }
-        // Start from the stored row so columns edited elsewhere (a hand score
-        // from HoleSession) survive the confirm.
-        var updated = (try? HoleRepository.hole(byID: currentHole.id)) ?? currentHole
-        updated.par = par
-        updated.confirmedAt = leftAt[currentHole.id] ?? Date()
-        try HoleRepository.update(updated)
-        reconstructHole(currentHole, in: round) // B7: green-split + confidence, persisted
+        try confirm(currentHole, in: round, par: par)
         // Advance to the next hole not yet finished, wrapping 18 → 1 (a back-9
         // or shotgun start rolls onto the front; holes already played on a
         // hop-around round are skipped). goToHole finds the row or creates it.
         show(holeNumber: HoleScoring.nextAfterFinish(current: currentHole.holeNumber,
                                                      finished: finishedHoleNumbers(round.id)))
+    }
+
+    private func confirm(_ currentHole: Hole, in round: Round, par: Int?) throws {
+        // Start from the stored row so columns edited elsewhere (a hand score
+        // from HoleSession) survive the confirm.
+        var updated = (try? HoleRepository.hole(byID: currentHole.id)) ?? currentHole
+        updated.par = par
+        updated.confirmedAt = timeLeft(currentHole) ?? Date()
+        try HoleRepository.update(updated)
+        reconstructHole(currentHole, in: round) // B7: green-split + confidence, persisted
+    }
+
+    /// When a hole left without finishing it was left; nil when it wasn't, or
+    /// when the golfer has played more of it since.
+    private func timeLeft(_ hole: Hole) -> Date? {
+        guard let left = leftAt[hole.id],
+              !((try? ShotRepository.shotsForHole(hole.id)) ?? []).contains(where: { $0.timestamp > left })
+        else { return nil }
+        return left
     }
 
     private func finishedHoleNumbers(_ roundID: UUID) -> Set<Int> {
@@ -1174,7 +1222,7 @@ final class RoundController {
     func goToHole(_ number: Int) {
         show(holeNumber: number)
         // Back on a hole the app had left by itself: the golfer knows best.
-        if case let .active(_, hole) = state, leftAt.removeValue(forKey: hole.id) != nil {
+        if case let .active(_, hole) = state, leftAt[hole.id] != nil {
             holesReturnedTo.insert(hole.id)
         }
     }

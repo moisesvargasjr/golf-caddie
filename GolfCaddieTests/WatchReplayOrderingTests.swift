@@ -70,6 +70,43 @@ final class WatchReplayOrderingTests: XCTestCase {
         XCTAssertEqual(controller.currentHole?.holeNumber, 2)
     }
 
+    /// The same burst with a linked course and locations: the putts apply ahead
+    /// of the swings still in the debounce, which must not read as "played on".
+    func testLateBurstOnALinkedCourseIsNotAForgottenFinish() async throws {
+        let hole = { (n: Int, tee: Double, green: Double) in
+            CuratedHole(number: n, par: 4, yards: nil, strokeIndex: nil,
+                        teeAnchor: GeoPoint(lat: tee, lng: -20), greenAnchor: GeoPoint(lat: green, lng: -20))
+        }
+        try TestDatabase.seedCuratedCourse(id: "late-course", holes: [hole(1, 10, 10.003), hole(2, 10.0036, 10.0066)])
+        let location = LocationManager()
+        let controller = RoundController(location: location)
+        try controller.startRound()
+        controller.setCuratedCourseId("late-course")
+        let coordinator = LiveShotCoordinator(steps: Walked(), debounceInterval: 0.3)
+        coordinator.attach(controller: controller, location: location)
+
+        let t0 = Date().addingTimeInterval(-3600)
+        func played(_ lat: Double, _ seconds: Double) -> WatchToPhoneMessage {
+            let time = t0.addingTimeInterval(seconds)
+            return swing(at: time, fix: WatchFix(latitude: lat, longitude: -20, horizontalAccuracy: 5,
+                                                 timestamp: time.timeIntervalSince1970))
+        }
+        coordinator.ingest(played(10, 0))
+        coordinator.ingest(played(10.0018, 240))
+        coordinator.ingest(played(10.0029, 420))
+        coordinator.ingest(.command(.puttPlusOne, sentAt: t0.addingTimeInterval(500)))
+        coordinator.ingest(.command(.puttPlusOne, sentAt: t0.addingTimeInterval(520)))
+        coordinator.ingest(.command(.finishHole(putts: 2, score: 5, teeShot: nil),
+                                    sentAt: t0.addingTimeInterval(560), hole: 1))
+        await coordinator.waitUntilIdle()
+
+        let first = try shots(onHole: 1, of: controller)
+        XCTAssertEqual(first.count, 5)
+        XCTAssertFalse(first.contains { $0.source == .reconstructed }, "nothing had to be made up")
+        XCTAssertEqual(try shots(onHole: 2, of: controller).count, 0)
+        XCTAssertEqual(controller.currentHole?.holeNumber, 2)
+    }
+
     /// A late tap is stamped when it happened, and never gets the phone's
     /// current position (there's no breadcrumb from then in this test → no GPS).
     func testLatePuttKeepsItsOwnTimeAndNoWrongLocation() async throws {

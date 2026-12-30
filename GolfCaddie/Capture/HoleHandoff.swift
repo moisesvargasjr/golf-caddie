@@ -34,18 +34,21 @@ enum HoleHandoff {
     static func misfiledShots(incoming: Swing, shots: [Shot], green: CLLocationCoordinate2D?,
                               nextTee: CLLocationCoordinate2D?) -> [UUID]? {
         guard let green else { return nil }
-        guard let lastAtGreen = shots.lastIndex(where: { isAtGreen($0, green: green) }),
-              shots.contains(where: { !$0.isPutt }) else { return nil }
+        // Only strokes played before this swing say anything: a late delivery
+        // from the watch can file the putts ahead of the approach.
+        let earlier = shots.filter { $0.timestamp < incoming.timestamp }.sorted { $0.timestamp < $1.timestamp }
+        guard let lastAtGreen = earlier.lastIndex(where: { isAtGreen($0, green: green) }),
+              earlier.contains(where: { !$0.isPutt }) else { return nil }
 
         let fromGreen = yards(incoming.coordinate, green)
-        let sinceLast = shots.last.map { incoming.timestamp.timeIntervalSince($0.timestamp) } ?? 0
+        let sinceLast = earlier.last.map { incoming.timestamp.timeIntervalSince($0.timestamp) } ?? 0
         let atNextTee = nextTee.map { tee in
             let fromTee = yards(incoming.coordinate, tee)
             return fromTee <= nextTeeYards && fromTee < fromGreen && sinceLast >= minimumTeeGap
         } ?? false
         guard atNextTee || fromGreen >= farFromGreenYards else { return nil }
 
-        return shots[(lastAtGreen + 1)...]
+        return earlier[(lastAtGreen + 1)...]
             .drop { shot in
                 guard let at = coordinate(shot) else { return true }
                 return yards(at, green) < leftGreenYards
@@ -54,9 +57,10 @@ enum HoleHandoff {
     }
 
     private static func isAtGreen(_ shot: Shot, green: CLLocationCoordinate2D) -> Bool {
-        if shot.isPutt { return true }
-        guard let at = coordinate(shot) else { return false }
-        return yards(at, green) <= atGreenYards
+        // A putt logged somewhere else (caught up on from the next tee) isn't
+        // on this green; one without a location is taken at its word.
+        guard let at = coordinate(shot) else { return shot.isPutt }
+        return yards(at, green) <= (shot.isPutt ? leftGreenYards : atGreenYards)
     }
 
     private static func coordinate(_ shot: Shot) -> CLLocationCoordinate2D? {

@@ -569,7 +569,7 @@ private struct ClubSelector: View {
         // Same yardage the hero shows: the wrist's own, else the phone's.
         let yards = YardageReadout(caddie: caddie, phone: session.phoneState).yards
         return suggestedClubIndex(clubs, yards: yards ?? 0,
-                                  isTeeShot: session.phoneState.strokes.isEmpty) ?? 0
+                                  isTeeShot: controller.strokesOnHole == 0) ?? 0
     }
 }
 
@@ -649,7 +649,7 @@ private struct ActionsScreen: View {
     }
 
     private func add(_ kind: WatchPenaltyKind) {
-        WatchSession.shared.send(.command(.addPenalty(kind: kind.rawValue)))
+        WatchSession.shared.send(.command(.addPenalty(kind: kind.rawValue), hole: caddie.holeNumber))
         WKInterfaceDevice.current().play(.success)
         lastAdded = kind
         // Show "SENT" for a beat, then back to the yardage.
@@ -688,15 +688,38 @@ private struct FinishHoleSheet: View {
 
     /// The par of the hole being finished (the phone's, unless the watch has
     /// stepped ahead of it).
-    private var par: Int? { YardageReadout(caddie: caddie, phone: session.phoneState).par }
-    private var asksTeeShot: Bool { TeeShotResult.isAsked(par: par) }
+    private var asksTeeShot: Bool { TeeShotResult.isAsked(par: subject.par) }
+
+    /// The hole being finished, as it was when the sheet opened: the phone can
+    /// move the round on while the golfer is still answering.
+    private struct Subject: Equatable {
+        let hole: Int
+        let par: Int?
+        let fullShots: Int
+        let penalties: Int
+    }
+    @State private var opened: Subject?
+
+    private var live: Subject {
+        Subject(hole: caddie.holeNumber, par: YardageReadout(caddie: caddie, phone: session.phoneState).par,
+                fullShots: controller.fullShotsForFinish, penalties: session.phoneState.holePenaltyStrokes ?? 0)
+    }
+
+    /// The round is on another hole than the one this sheet opened for.
+    private var movedOn: Bool {
+        guard let opened else { return false }
+        return caddie.holeNumber != opened.hole
+            || (!caddie.holeIsAheadOfPhone && session.phoneState.holeNumber != opened.hole)
+    }
+
+    private var subject: Subject { movedOn ? opened ?? live : live }
 
     var body: some View {
-        let full = controller.fullShotsForFinish
-        let pens = session.phoneState.holePenaltyStrokes ?? 0
+        let full = subject.fullShots
+        let pens = subject.penalties
         VStack(spacing: WT.s(6)) {
             if let putts {
-                Text("HOLE \(caddie.holeNumber) · CONFIRM SCORE")
+                Text("HOLE \(subject.hole) · CONFIRM SCORE")
                     .font(WT.mono(11)).tracking(1.2).foregroundStyle(WT.ink2)
                 HStack(spacing: 10) {
                     stepKey("minus") { score = max(putts, score - 1) }
@@ -719,7 +742,7 @@ private struct FinishHoleSheet: View {
                     .buttonStyle(WatchKeyStyle(fill: WT.accent, ink: WT.onAccent))
                 }
             } else if asksTeeShot && !teeAnswered {
-                Text("HOLE \(caddie.holeNumber) · TEE SHOT?")
+                Text("HOLE \(subject.hole) · TEE SHOT?")
                     .font(WT.mono(11)).tracking(1.2).foregroundStyle(WT.ink2)
                 Grid(horizontalSpacing: 5, verticalSpacing: 5) {
                     GridRow {
@@ -739,7 +762,7 @@ private struct FinishHoleSheet: View {
                 }
                 .buttonStyle(WatchKeyStyle(fill: WT.surface, ink: WT.ink2))
             } else {
-                Text("HOLE \(caddie.holeNumber) · PUTTS?")
+                Text("HOLE \(subject.hole) · PUTTS?")
                     .font(WT.mono(11)).tracking(1.2).foregroundStyle(WT.ink2)
                 if asksTeeShot {
                     // Back to the tee shot (a mis-tap there moved on).
@@ -768,6 +791,8 @@ private struct FinishHoleSheet: View {
         .scenePadding(.horizontal)
         .padding(.bottom, WT.s(6))
         .background(WT.bg)
+        .onAppear { opened = live }
+        .onChange(of: live) { _, now in if !movedOn { opened = now } }
         #if DEBUG
         .onAppear {
             if WatchPreviewDebug.finishStep >= 2 {
@@ -841,8 +866,8 @@ private struct FinishHoleSheet: View {
     private func confirm(putts: Int) {
         WatchSession.shared.send(.command(.finishHole(putts: putts, score: score,
                                                       teeShot: asksTeeShot ? teeShot : nil),
-                                          hole: caddie.holeNumber))
-        caddie.holeStepRequested(by: 1)
+                                          hole: subject.hole))
+        if !movedOn { caddie.holeStepRequested(by: 1) }
         WKInterfaceDevice.current().play(.success)
         dismiss()
         done()

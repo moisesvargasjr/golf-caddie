@@ -40,8 +40,9 @@ final class HoleHandoffTests: XCTestCase {
     }
 
     @discardableResult
-    private func swing(_ c: RoundController, _ lat: Double, _ minutes: Double) throws -> UUID {
-        try c.ingestAutoShot(at: spot(lat), accuracy: 5, club: nil, timestamp: at(minutes))
+    private func swing(_ c: RoundController, _ lat: Double, _ minutes: Double, putt: Bool = false) throws -> UUID {
+        try c.ingestAutoShot(at: spot(lat), accuracy: 5, club: nil, timestamp: at(minutes),
+                             source: putt ? .watchManual : .watchAuto, isPutt: putt)
     }
 
     private func shots(_ c: RoundController, _ hole: Int) throws -> [Shot] {
@@ -124,7 +125,92 @@ final class HoleHandoffTests: XCTestCase {
                                                shots: [], green: spot(10), nextTee: spot(11)))
     }
 
+    func testALateApproachBehindItsOwnPuttsStaysOnTheHole() throws {
+        let c = try startedRound()
+        try swing(c, 10.0, 0)
+        try swing(c, green1, 8, putt: true)
+        try swing(c, green1, 8.5, putt: true)
+        try swing(c, 10.0018, 4) // played before the putts, delivered after them
+        try swing(c, green1 - 0.0001, 7)
+        XCTAssertEqual(c.currentHole?.holeNumber, 1)
+        XCTAssertEqual(try shots(c, 1).count, 5)
+    }
+
+    func testPuttsCaughtUpOnFromTheNextHoleDontPushTheRoundOnAgain() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        try swing(c, tee2, 14)
+        try swing(c, tee2, 15, putt: true)
+        try swing(c, tee2, 15.1, putt: true)
+        try swing(c, 10.0052, 18)
+        XCTAssertEqual(c.currentHole?.holeNumber, 2)
+    }
+
+    func testAfterTheLastHoleNothingMoves() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        let round = try XCTUnwrap(c.currentRound)
+        for number in 2...18 {
+            try HoleRepository.setHandScore(roundID: round.id, holeNumber: number, strokes: 4, putts: 2, at: t0)
+        }
+        try swing(c, 10.02, 30)
+        XCTAssertEqual(c.currentHole?.holeNumber, 1, "every other hole is finished")
+        XCTAssertEqual(try shots(c, 2).count, 0)
+    }
+
+    func testAHoleTheCourseDoesntHaveIsNeverNext() throws {
+        let c = try startedRound() // three holes
+        c.goToHole(3)
+        try swing(c, 10.0072, 0)
+        try swing(c, 10.0099, 5)
+        try swing(c, 10.02, 30)
+        XCTAssertEqual(c.currentHole?.holeNumber, 3)
+    }
+
+    func testAPuttTappedWhileTheWatchStillShowedTheLeftHole() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        try swing(c, tee2, 14)
+        c.onAutoLeftHole(1) { try? c.addPuttFromWatch() }
+        XCTAssertEqual(try shots(c, 1).filter(\.isPutt).count, 1)
+        XCTAssertEqual(c.currentHole?.holeNumber, 2)
+        c.onAutoLeftHole(2) { try? c.addPuttFromWatch() }
+        XCTAssertEqual(try shots(c, 2).filter(\.isPutt).count, 1)
+    }
+
     // MARK: - Finishing it afterwards
+
+    func testFinishingALeftHoleTouchesNoOtherHole() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        c.goToHole(3)
+        try c.finishLeftHole(1, putts: 2, score: 5, teeShot: nil)
+        XCTAssertEqual(c.currentHole?.holeNumber, 3)
+        let round = try XCTUnwrap(c.currentRound)
+        XCTAssertNil(try HoleRepository.hole(forRound: round.id, number: 2))
+    }
+
+    func testGoingBackByHandKeepsWhenTheHoleWasLeft() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        try swing(c, tee2, 14)
+        c.goToHole(1)
+        let one = try XCTUnwrap(c.currentHole)
+        try c.finishHole(putts: 1, score: 4)
+        XCTAssertEqual(try HoleRepository.hole(byID: one.id)?.confirmedAt, at(14))
+        XCTAssertEqual(try shots(c, 1).last?.timestamp, at(14))
+    }
+
+    func testPlayingMoreOfALeftHoleFinishesItNow() throws {
+        let c = try startedRound()
+        try playHoleOne(c)
+        try swing(c, tee2, 14)
+        c.goToHole(1)
+        let one = try XCTUnwrap(c.currentHole)
+        try swing(c, green1, 20)
+        try c.finishHole(putts: 0, score: 4)
+        XCTAssertNotEqual(try HoleRepository.hole(byID: one.id)?.confirmedAt, at(14))
+    }
 
     func testFinishingTheLeftHoleKeepsTheRoundWhereItIs() throws {
         let c = try startedRound()
