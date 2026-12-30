@@ -379,8 +379,8 @@ struct RoundMapScreen: View {
     }
 }
 
-/// The round screen's size and safe area, which place the full-bleed map.
-private struct ScreenGeometry: Equatable {
+/// A screen's size and safe area, which place the full-bleed map.
+struct ScreenGeometry: Equatable {
     let size: CGSize
     let safeArea: EdgeInsets
 }

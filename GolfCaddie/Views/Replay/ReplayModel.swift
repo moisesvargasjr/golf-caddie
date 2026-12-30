@@ -97,7 +97,7 @@ enum ReplayHoleBuilder {
         let status = status(of: hole)
         let ordered = status == .tracked ? shots.sorted { $0.sequenceNumber < $1.sequenceNumber } : []
         let full = ordered.filter { !$0.isPutt }, putts = ordered.filter(\.isPutt)
-        let firstPutt = putts.first.flatMap(coordinate)
+        let firstPutt = putts.lazy.compactMap(coordinate).first
         let events = fullShots(full, lastEnd: firstPutt ?? green, clubName: clubName)
             + puttEvent(putts, at: firstPutt ?? green)
         let starts = full.map(\.timestamp) + putts.prefix(1).map(\.timestamp)

@@ -26,6 +26,16 @@ final class ReplayFramingTests: XCTestCase {
         XCTAssertEqual(Distance.yards(fromMeters: across), 84, accuracy: 0.5)
     }
 
+    func testDashesCoverTheLineEndToEnd() {
+        XCTAssertEqual(ReplayDash.parts(yards: 100, isDashed: false), [0...1])
+        let parts = ReplayDash.parts(yards: 50, isDashed: true)
+        XCTAssertEqual(parts.count, 5)
+        XCTAssertEqual(parts.first?.lowerBound, 0)
+        XCTAssertEqual(parts.last?.upperBound ?? 0, 1, accuracy: 1e-9)
+        for (a, b) in zip(parts, parts.dropFirst()) { XCTAssertLessThan(a.upperBound, b.lowerBound) }
+        XCTAssertEqual(ReplayDash.parts(yards: 2, isDashed: true), [0...1], "too short to dash")
+    }
+
     func testAutoGoesToTheGreenOnlyWhenEveryBallStartsNearIt() {
         XCTAssertTrue(ReplayFraming.startsNearGreen([north(yards: 35), north(yards: 5)], green: green))
         XCTAssertFalse(ReplayFraming.startsNearGreen([north(yards: 35), north(yards: 40)], green: green))

@@ -40,24 +40,13 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
     private var glideTarget: HoleFrame?
     /// The hole (or "course") last framed, for deciding to glide.
     private var lastShown: String?
-    /// Measured on this map at this size: camera distance ÷ metres-per-point,
-    /// and where the camera centre is drawn relative to the view's centre.
-    private var calibration: Calibration?
-
-    private struct Calibration {
-        let size: CGSize
-        let factor: Double
-        let centreOffset: CGVector
-    }
+    private let rig = HoleMapCameraRig()
 
     private weak var tapRecognizer: UITapGestureRecognizer?
     private weak var pressRecognizer: UILongPressGestureRecognizer?
 
     /// Walking this far re-frames the live hole and redraws the aim line.
     static let walkReframeMeters: Double = 12
-    /// Calibrate only on a close, flat camera (far out the globe curves).
-    private static let calibrationMaxDistance: CLLocationDistance = 20_000
-    private static let calibrationProbeDistance: CLLocationDistance = 1_000
     static let longPressDuration: TimeInterval = 0.5
 
     init(parent: HoleMap) {
@@ -163,34 +152,27 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         let fallback = resettingHeading ? 0 : map.camera.heading
         let fromWidth = glide ? (metersPerPoint(map) ?? 0) * Double(map.bounds.width) : 0
         guard let frame = currentFrame(map, fallbackHeading: fallback),
-              var measured = calibration(map, near: frame) else { return }
+              let target = rig.camera(for: frame, on: map) else { return }
         if parent.mode == .live { lastFrameUserCoord = userCoordinate(map) }
         hasFramed = true
         let size = map.bounds.size
         // Already gliding there: a second move would start from MapKit's
         // camera, which mid-glide is already the end, and stall the glide.
-        if isGliding, let target = glideTarget, target.isClose(to: frame) { return }
+        if isGliding, let end = glideTarget, end.isClose(to: frame) { return }
         if glide {
-            let target = camera(for: frame, measured, size: size)
             run(HoleGlide.plan(from: map.camera, fromWidth: fromWidth,
                                to: target, toWidth: frame.metersPerPoint * Double(size.width)),
                 on: map, landingOn: frame)
             return
         }
-        map.setCamera(camera(for: frame, measured, size: size), animated: animated)
         guard !animated else {
+            map.setCamera(target, animated: true)
             animatingTo = frame
             logFrame(frame, map: map, animated: true)
             return
         }
         animatingTo = nil
-        // Check the jump landed (the first measurement can come from a camera
-        // MapKit hadn't applied yet); re-measure and correct once.
-        for _ in 0..<2 {
-            guard !landed(frame, on: map), let again = recalibrate(map) else { break }
-            measured = again
-            map.setCamera(camera(for: frame, measured, size: size), animated: false)
-        }
+        rig.jump(to: frame, on: map)
         logFrame(frame, map: map)
     }
 
@@ -236,21 +218,6 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         next()
     }
 
-    private func camera(for frame: HoleFrame, _ measured: Calibration, size: CGSize) -> MKMapCamera {
-        frame.recentered(forCameraCentreOffset: measured.centreOffset, windowSize: size)
-            .camera(distanceFactor: measured.factor)
-    }
-
-    /// Whether the map now shows `frame`: its centre at the view's centre and
-    /// the expected scale (within a couple of points / percent).
-    private func landed(_ frame: HoleFrame, on map: MKMapView) -> Bool {
-        let mid = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-        let centre = map.convert(frame.center, toPointTo: map)
-        guard abs(centre.x - mid.x) <= 2, abs(centre.y - mid.y) <= 2,
-              let mpp = metersPerPoint(map) else { return false }
-        return abs(mpp / frame.metersPerPoint - 1) <= 0.02
-    }
-
     private func logFrame(_ frame: HoleFrame, map: MKMapView, animated: Bool = false) {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "DebugMapFraming") else { return }
@@ -260,7 +227,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         let message = "[HoleMap] animated=\(animated) bounds=\(map.bounds) rect=\(rect) mpp=\(frame.metersPerPoint) "
               + "measured=\(metersPerPoint(map) ?? -1) dist=\(map.camera.centerCoordinateDistance) "
               + "tee=\(tee.map { "\($0)" } ?? "-") green=\(green.map { "\($0)" } ?? "-") "
-              + "offset=\(calibration?.centreOffset ?? .zero)"
+              + "offset=\(rig.centreOffset)"
         NSLog("%@", message)
         #endif
     }
@@ -321,51 +288,8 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         return HoleFraming.usableRect(rect, in: size)
     }
 
-    /// Camera distance per metre-per-point (and the camera-centre offset).
-    /// Depends on the view's size, so it is cached per size; measured on a
-    /// close camera because the default whole-country camera is too curved
-    /// to measure.
-    private func calibration(_ map: MKMapView, near frame: HoleFrame) -> Calibration? {
-        if let calibration, calibration.size == map.bounds.size { return calibration }
-        if map.camera.centerCoordinateDistance > Self.calibrationMaxDistance {
-            let probe = MKMapCamera(lookingAtCenter: frame.center, fromDistance: Self.calibrationProbeDistance,
-                                    pitch: 0, heading: frame.heading)
-            map.setCamera(probe, animated: false)
-        }
-        return recalibrate(map)
-    }
-
-    @discardableResult
-    private func recalibrate(_ map: MKMapView) -> Calibration? {
-        let size = map.bounds.size
-        guard let metersPerPoint = metersPerPoint(map) else { return nil }
-        let distance = map.camera.centerCoordinateDistance
-        guard distance > 0, distance.isFinite else { return nil }
-        let mid = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-        let drawn = map.convert(map.camera.centerCoordinate, toPointTo: map)
-        var offset = CGVector(dx: drawn.x - mid.x, dy: drawn.y - mid.y)
-        if !offset.dx.isFinite || !offset.dy.isFinite || abs(offset.dx) > size.width / 2
-            || abs(offset.dy) > size.height / 2 {
-            offset = .zero
-        }
-        let measured = Calibration(size: size, factor: distance / metersPerPoint, centreOffset: offset)
-        calibration = measured
-        return measured
-    }
-
-    /// Metres per point at the view's centre, horizontally (nil before the
-    /// map can convert).
-    func metersPerPoint(_ map: MKMapView) -> Double? {
-        let size = map.bounds.size
-        let step = min(100, size.width / 4)
-        guard step >= 1, size.height >= 1 else { return nil }
-        let mid = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-        let a = map.convert(mid, toCoordinateFrom: map)
-        let b = map.convert(CGPoint(x: mid.x + step, y: mid.y), toCoordinateFrom: map)
-        guard CLLocationCoordinate2DIsValid(a), CLLocationCoordinate2DIsValid(b) else { return nil }
-        let value = Distance.meters(from: a, to: b) / Double(step)
-        return value > 0 && value.isFinite ? value : nil
-    }
+    /// nil before the map can convert.
+    func metersPerPoint(_ map: MKMapView) -> Double? { rig.metersPerPoint(map) }
 
     // MARK: HoleMapDriving
 
@@ -445,7 +369,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
         parent.controller.mapDidRotate(to: mapView.camera.heading)
         guard !isGliding else { return }
-        if mapView.camera.centerCoordinateDistance <= Self.calibrationMaxDistance { recalibrate(mapView) }
+        rig.cameraSettled(mapView)
         settleAnimatedFrame(mapView)
     }
 
@@ -455,8 +379,8 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         guard let target = animatingTo else { return }
         animatingTo = nil
         guard parent.controller.isAutoFraming, draggingShotID == nil, !isUserGesture(map),
-              !landed(target, on: map), let measured = recalibrate(map) else { return }
-        map.setCamera(camera(for: target, measured, size: map.bounds.size), animated: false)
+              !rig.landed(target, on: map) else { return }
+        rig.correct(to: target, on: map)
         logFrame(target, map: map)
     }
 
