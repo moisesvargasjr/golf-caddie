@@ -115,6 +115,7 @@
 		67A02C253A3BF2243347D5C6 /* Hole.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CE6E9B62A83EB8A57FBFECB /* Hole.swift */; };
 		68703A24569E6BC394409AD6 /* URLSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD787675A817C8149A4A884 /* URLSchemeHandler.swift */; };
 		68BB65559653CCF8BC837595 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A27A1DEDB2B555E7F5ECCA4 /* Theme.swift */; };
+		68CA6BE55A87C454072A5F8B /* ForgottenFinishUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0723F98675E2701793711A8 /* ForgottenFinishUITests.swift */; };
 		69197FFD9C4E3905F171AC76 /* CourseCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B96FEF495A19646584595DE9 /* CourseCatalogTests.swift */; };
 		69896EEFE026129CCCCB2F32 /* HomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CFDFCC6D88D849EB30364C5 /* HomeViewModel.swift */; };
 		69DA1257B5848204D10965EF /* PaperBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB91FA759EC17490CD9892B /* PaperBackground.swift */; };
@@ -139,6 +140,8 @@
 		7DDE85C0F102E8E6478AF3F1 /* HoleEditRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A29BF4B2B720C0742F0C36 /* HoleEditRepositories.swift */; };
 		7E812869690DC31723AD4061 /* YardageFix.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4289F74DE8C577EA8DDBD344 /* YardageFix.swift */; };
 		82A64B903A9D59564DF77B87 /* PhysicalScorecardGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7426C6863ADE38F3A6DD21 /* PhysicalScorecardGrid.swift */; };
+		82C39C4FF3F864035322880C /* HoleHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC51C0E86F02D7D525FEE754 /* HoleHandoff.swift */; };
+		84256862256AB5DF2B3C9C38 /* MoveShotMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C41E8414F495427EA8BBC50 /* MoveShotMenu.swift */; };
 		84D058DB60AC4836FEEBAF54 /* FinishedRoundRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D7D38D2320FC75352BED9B5 /* FinishedRoundRoute.swift */; };
 		8560129CF8022BF3D73DC681 /* WatchStatePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD0B7E81AC25EB8B83B9463 /* WatchStatePublisher.swift */; };
 		87AEB92655395FCE3D32E5A2 /* HoleSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9525B9232D4353A85FC23F /* HoleSessionTests.swift */; };
@@ -198,6 +201,7 @@
 		C6522FA199AE44507D38DADD /* BagSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D2B5E6DEB2E65AB3E9B4FF6 /* BagSetupView.swift */; };
 		C6A916719512EF1D83A53F02 /* ShotPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565EF7EF508409EF8D5CB799 /* ShotPlan.swift */; };
 		CA86EFB30EB12E73215FC5DF /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263F96D198BDF6B0C3CAF42A /* WatchTheme.swift */; };
+		CACC5E3F26BB32118D9FEB86 /* HoleHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 011E903A6B66A4FEE74AE813 /* HoleHandoffTests.swift */; };
 		CB5A9A9C16C208A86FEB4EE3 /* ScoreBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BD3C05D57722A9BAB47D008 /* ScoreBadge.swift */; };
 		CBB6B38E8C04976ED996FBEB /* ShotReconcilerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A3B9A55AF8B0E6E38607DC6 /* ShotReconcilerTests.swift */; };
 		CDC75D8A0FA2764013A5234A /* ScoreGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = F659EB43F70C66795D73338C /* ScoreGrid.swift */; };
@@ -208,6 +212,7 @@
 		D62DD2BBB44A5A370211AA26 /* DebugScorecardSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 632342DFBA20561424409759 /* DebugScorecardSeed.swift */; };
 		D7CBA0B8A453A9A9064FA646 /* ScorecardModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 011127E02CF944856486072A /* ScorecardModelTests.swift */; };
 		D8737BE9EFCA8CB1FAAED7A6 /* SafeChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7374107F25909E70152A930 /* SafeChrome.swift */; };
+		DA693BB3C2975057F3C8E8A7 /* DebugForgottenFinish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448892EDAC8E491299BBE2BB /* DebugForgottenFinish.swift */; };
 		DC03D98081AE5D5E473CAD80 /* RoundMapScreen+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA6E623A3AF29456C1B9352 /* RoundMapScreen+Actions.swift */; };
 		DC8BE80DAAB549E9454A615C /* PathBReconstructorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93BC82B8625652553A724C9 /* PathBReconstructorTests.swift */; };
 		DC8CE4994A39092F8E0725C2 /* OpenDuoLayouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C096C8D3F646BC81827574 /* OpenDuoLayouts.swift */; };
@@ -284,6 +289,7 @@
 
 /* Begin PBXFileReference section */
 		011127E02CF944856486072A /* ScorecardModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorecardModelTests.swift; sourceTree = "<group>"; };
+		011E903A6B66A4FEE74AE813 /* HoleHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleHandoffTests.swift; sourceTree = "<group>"; };
 		02049B8D15703841EF6CCCFF /* ScoreGridModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreGridModel.swift; sourceTree = "<group>"; };
 		0227A16CB2DE1B1E51C5713B /* SpikeSessionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeSessionsView.swift; sourceTree = "<group>"; };
 		02CA5F6370D58FA7BAFC9EBE /* CompactLayouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompactLayouts.swift; sourceTree = "<group>"; };
@@ -291,6 +297,7 @@
 		05FFB723E71FE46DC7310499 /* PostureSwitchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostureSwitchUITests.swift; sourceTree = "<group>"; };
 		0B123209BD00D13CDF3193DD /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		0BB91FA759EC17490CD9892B /* PaperBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperBackground.swift; sourceTree = "<group>"; };
+		0C41E8414F495427EA8BBC50 /* MoveShotMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveShotMenu.swift; sourceTree = "<group>"; };
 		0E1DB24C70067B931BAD3F3D /* HoleMapModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleMapModelTests.swift; sourceTree = "<group>"; };
 		0FF186CB2A3B9B53E2556419 /* TraceIngest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraceIngest.swift; sourceTree = "<group>"; };
 		119665BEAF4E2F0B8B0FF0B7 /* DebugPostureSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugPostureSwitchTests.swift; sourceTree = "<group>"; };
@@ -341,6 +348,7 @@
 		3FFF83224BE1930322659F6A /* ClubEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEditorSheet.swift; sourceTree = "<group>"; };
 		4289F74DE8C577EA8DDBD344 /* YardageFix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YardageFix.swift; sourceTree = "<group>"; };
 		435A866F4F4085EB7AAE374C /* DatabaseExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseExport.swift; sourceTree = "<group>"; };
+		448892EDAC8E491299BBE2BB /* DebugForgottenFinish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugForgottenFinish.swift; sourceTree = "<group>"; };
 		46F710B905A6CF4EE0EF667F /* HomeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeComponents.swift; sourceTree = "<group>"; };
 		4791A4B1CE59C4B0A85F203B /* ShotProvenanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotProvenanceTests.swift; sourceTree = "<group>"; };
 		4869F686A79319D1C3C34BD3 /* Penalty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Penalty.swift; sourceTree = "<group>"; };
@@ -493,6 +501,7 @@
 		ECDEF26A0FCC85CECC23F504 /* CourseMapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseMapModel.swift; sourceTree = "<group>"; };
 		ED5D9E12804AF65F38F63102 /* GolfCaddieTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GolfCaddieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE73A0CB4C0A2BCCE62F1D66 /* ScorecardAtoms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorecardAtoms.swift; sourceTree = "<group>"; };
+		F0723F98675E2701793711A8 /* ForgottenFinishUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgottenFinishUITests.swift; sourceTree = "<group>"; };
 		F377AC4732FEDB8849DE4E70 /* HoleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleSession.swift; sourceTree = "<group>"; };
 		F45EF5DBC05FD3F54014E47C /* CourseMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseMapTests.swift; sourceTree = "<group>"; };
 		F5BB7EE3CC8370B46679152F /* parity_reference.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = parity_reference.json; sourceTree = "<group>"; };
@@ -505,6 +514,7 @@
 		F9B0D0CB5144F0F595AC78A6 /* ScorecardSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorecardSplitView.swift; sourceTree = "<group>"; };
 		FA55AD5D19436BB084B8D737 /* DebugCourseMapSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugCourseMapSeed.swift; sourceTree = "<group>"; };
 		FA881A028899355D453140A7 /* ScorecardTabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorecardTabsView.swift; sourceTree = "<group>"; };
+		FC51C0E86F02D7D525FEE754 /* HoleHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleHandoff.swift; sourceTree = "<group>"; };
 		FC7521D6790459877EE2E502 /* ClubAutoPilotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubAutoPilotTests.swift; sourceTree = "<group>"; };
 		FCC1D580A09F8DA2DC117A9B /* DebugPostureSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugPostureSwitch.swift; sourceTree = "<group>"; };
 		FCD48C66B62C0F040C2BF3C3 /* ScorecardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorecardScreen.swift; sourceTree = "<group>"; };
@@ -546,6 +556,7 @@
 				97982B48B043A25F92E9F510 /* HandScoreAndPenaltyTests.swift */,
 				21934D321727E19C002D7144 /* HoleFinishReconcilerTests.swift */,
 				A840D358C77F362D4EEA83C6 /* HoleFramingTests.swift */,
+				011E903A6B66A4FEE74AE813 /* HoleHandoffTests.swift */,
 				0E1DB24C70067B931BAD3F3D /* HoleMapModelTests.swift */,
 				DB9525B9232D4353A85FC23F /* HoleSessionTests.swift */,
 				FE426901A808B85534B2A454 /* HomeLayoutTests.swift */,
@@ -598,6 +609,7 @@
 				F377AC4732FEDB8849DE4E70 /* HoleSession.swift */,
 				4B3C58733E1E0B59D7EC42E1 /* HoleSessionDependencies.swift */,
 				15F2A678002076930C940DFF /* InRoundSupport.swift */,
+				0C41E8414F495427EA8BBC50 /* MoveShotMenu.swift */,
 				75C096C8D3F646BC81827574 /* OpenDuoLayouts.swift */,
 				D38C9B4EB2C66006058FDB1F /* ResultOrYardageCard.swift */,
 				DA114E636E914D5A7152F0F1 /* ReviewComponents.swift */,
@@ -689,6 +701,7 @@
 			children = (
 				3B6C5585634E087EC01A5E2B /* CourseDetector.swift */,
 				320A9E412625273F664F1957 /* HoleFinishReconciler.swift */,
+				FC51C0E86F02D7D525FEE754 /* HoleHandoff.swift */,
 				767E5F91AA111A18DD749D39 /* HolesUnderEdit.swift */,
 				15A6FE612B4F81639031484C /* LiveShotCoordinator.swift */,
 				96B2CACE2697359A5D2E4BD4 /* LocationManager.swift */,
@@ -827,6 +840,7 @@
 			isa = PBXGroup;
 			children = (
 				FA55AD5D19436BB084B8D737 /* DebugCourseMapSeed.swift */,
+				448892EDAC8E491299BBE2BB /* DebugForgottenFinish.swift */,
 				F7407F182A7691DE61DC2A6C /* DebugHarness.swift */,
 				FCC1D580A09F8DA2DC117A9B /* DebugPostureSwitch.swift */,
 				9F41044C96DFEBAA6F9BC6B7 /* DebugRoundProbe.swift */,
@@ -840,6 +854,7 @@
 		B1197E3B01FCFB616D393F01 /* GolfCaddieUITests */ = {
 			isa = PBXGroup;
 			children = (
+				F0723F98675E2701793711A8 /* ForgottenFinishUITests.swift */,
 				05FFB723E71FE46DC7310499 /* PostureSwitchUITests.swift */,
 				2E0D2E1053412AC2714670F3 /* ScreenshotTourUITests.swift */,
 			);
@@ -1136,6 +1151,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				68CA6BE55A87C454072A5F8B /* ForgottenFinishUITests.swift in Sources */,
 				0D5BB0B55D6E729492D0C8D8 /* PostureSwitchUITests.swift in Sources */,
 				622DA27E996E8A109DDC158B /* ScreenshotTourUITests.swift in Sources */,
 			);
@@ -1160,6 +1176,7 @@
 				0452FC3DE5DDC6A5E1C74E0D /* HandScoreAndPenaltyTests.swift in Sources */,
 				473F40308EC786DE04591DA8 /* HoleFinishReconcilerTests.swift in Sources */,
 				79490C9C68A54C1D76DD3224 /* HoleFramingTests.swift in Sources */,
+				CACC5E3F26BB32118D9FEB86 /* HoleHandoffTests.swift in Sources */,
 				7DC02D939EF14E9C0C38CDC8 /* HoleMapModelTests.swift in Sources */,
 				87AEB92655395FCE3D32E5A2 /* HoleSessionTests.swift in Sources */,
 				C3AEBB5748C43723B68CA896 /* HomeLayoutTests.swift in Sources */,
@@ -1265,6 +1282,7 @@
 				53D6829720D4A507EB1F1933 /* Database.swift in Sources */,
 				42BCC6C41C9D7A6F5B596A0C /* DatabaseExport.swift in Sources */,
 				E176E776153D715B72D274F0 /* DebugCourseMapSeed.swift in Sources */,
+				DA693BB3C2975057F3C8E8A7 /* DebugForgottenFinish.swift in Sources */,
 				03354B7348C4C12F34A294CB /* DebugHarness.swift in Sources */,
 				1F1C19D89FAEFE9BAD04A677 /* DebugPostureSwitch.swift in Sources */,
 				5E8BF896F544875B7E500E0C /* DebugRoundProbe.swift in Sources */,
@@ -1285,6 +1303,7 @@
 				01A7423C08EEBBD3126306C6 /* HoleFinishReconciler.swift in Sources */,
 				FA0FE5B25724A295012028F2 /* HoleFraming.swift in Sources */,
 				ADC2D2D182AEAA6AC1C43D1C /* HoleGridSheet.swift in Sources */,
+				82C39C4FF3F864035322880C /* HoleHandoff.swift in Sources */,
 				A1E6E940834D0DCC9D343FA5 /* HoleMap.swift in Sources */,
 				CE8DF92F6D2EBB374D8E468B /* HoleMapAnnotations.swift in Sources */,
 				C4CA5553C5BDB7EE2E8EA338 /* HoleMapController.swift in Sources */,
@@ -1314,6 +1333,7 @@
 				0B2C28A7130D25EC20912668 /* LocationManager.swift in Sources */,
 				4BEE987F1EF3B9554C7AC616 /* LocationPreference.swift in Sources */,
 				7AFFE59406001B09AD233034 /* MapTrail.swift in Sources */,
+				84256862256AB5DF2B3C9C38 /* MoveShotMenu.swift in Sources */,
 				DC8CE4994A39092F8E0725C2 /* OpenDuoLayouts.swift in Sources */,
 				3DDA440A6367402D60919ACF /* Palette.swift in Sources */,
 				69DA1257B5848204D10965EF /* PaperBackground.swift in Sources */,

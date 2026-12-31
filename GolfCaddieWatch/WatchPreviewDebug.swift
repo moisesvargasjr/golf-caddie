@@ -29,7 +29,11 @@ enum WatchPreviewDebug {
         guard isActive else { return }
         // `-WatchPreviewWatchOnly 1`: no phone round (the watch-only layouts).
         if !UserDefaults.standard.bool(forKey: "WatchPreviewWatchOnly") {
-            WatchSession.shared.debugSetPhoneState(mockState)
+            var state = mockState
+            // `-WatchPreviewUnfinished 9`: hole 9 was left without finishing it.
+            let left = UserDefaults.standard.integer(forKey: "WatchPreviewUnfinished")
+            if left > 0 { state.unfinishedHole = left }
+            WatchSession.shared.debugSetPhoneState(state)
         }
         controller.debugEnterPreview()
     }

@@ -10,6 +10,7 @@ protocol LiveHoleEditing: AnyObject {
     var currentHolePenalties: [Penalty] { get }
     func updateShotClub(id: UUID, club: Club?) throws
     func removeShot(id: UUID) throws
+    func moveShots(from id: UUID, andLater: Bool, toHole number: Int) throws
     func moveShotOnCurrentHole(id: UUID, to coordinate: CLLocationCoordinate2D) throws
     @discardableResult
     func insertShot(at coordinate: CLLocationCoordinate2D, club: Club?, anchors: HolePathAnchors) throws -> Shot
@@ -35,6 +36,8 @@ protocol HoleStore {
     func trail(holeID: UUID) -> [TracePoint]
     func updateShot(_ shot: Shot) throws
     func deleteShot(_ shot: Shot) throws
+    /// Returns the hole they went to.
+    func moveShots(from shot: Shot, andLater: Bool, toHole number: Int) throws -> Hole
     @discardableResult
     func insertShot(at coordinate: CLLocationCoordinate2D, holeID: UUID, club: Club?,
                     anchors: HolePathAnchors) throws -> Shot
@@ -66,6 +69,11 @@ struct RepositoryHoleStore: HoleStore {
     func updateShot(_ shot: Shot) throws { try ShotRepository.update(shot) }
 
     func deleteShot(_ shot: Shot) throws { try ShotRepository.deleteAndRenumber(shot) }
+
+    func moveShots(from shot: Shot, andLater: Bool, toHole number: Int) throws -> Hole {
+        try andLater ? ShotRepository.moveToHole(from: shot, andLater: number)
+            : ShotRepository.moveToHole(shot, holeNumber: number)
+    }
 
     @discardableResult
     func insertShot(at coordinate: CLLocationCoordinate2D, holeID: UUID, club: Club?,

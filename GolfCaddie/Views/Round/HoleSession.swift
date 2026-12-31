@@ -179,6 +179,16 @@ final class HoleSession {
         didWritePastHole()
     }
 
+    /// File a shot (and, with `andLater`, every one after it) on another hole
+    /// of the round.
+    func moveShots(from id: UUID, andLater: Bool, toHole number: Int) throws {
+        guard HoleScoring.holeRange.contains(number) else { throw HoleEditError.invalidHoleNumber(number) }
+        if let live, isLive { try live.moveShots(from: id, andLater: andLater, toHole: number); return reload() }
+        let target = try store.moveShots(from: try existingShot(id), andLater: andLater, toHole: number)
+        reload()
+        live?.refreshCurrentHoleShots(ifActiveHoleIn: Set([target.id] + (storedHole.map { [$0.id] } ?? [])))
+    }
+
     /// Adds a penalty carrying its type's strokes (wrong ball = 2).
     func addPenalty(_ type: PenaltyType) throws {
         if let live, isLive { try live.addPenaltyToCurrentHole(type: type, at: Date()); return reload() }

@@ -191,8 +191,17 @@ enum Database {
                 options: .unique,
                 condition: Column("isArchived") == false
             )
+            // Written out, not `club.insert`: the model has gained columns since
+            // (v14) that this table doesn't have yet.
             for club in Club.seedCatalog {
-                try club.insert(db)
+                try db.execute(
+                    sql: """
+                    INSERT INTO club (id, name, shortName, kind, defaultYards, sortOrder, isArchived)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    arguments: [club.id, club.name, club.shortName, club.kind.rawValue,
+                                club.defaultYards, club.sortOrder, club.isArchived]
+                )
             }
         }
 
@@ -268,6 +277,16 @@ enum Database {
             try db.alter(table: "hole") { t in
                 t.add(column: "teeShot", .text)
                 t.add(column: "girOverride", .boolean)
+            }
+        }
+
+        // A yardage the golfer set by hand, used over the one worked out from
+        // their shots. Nullable/additive. v12 and v13 belong to iCloud sync
+        // (PR #51); `club` is synced there, so its club document needs this
+        // column too once both are merged.
+        migrator.registerMigration("v14_club_manual_yards") { db in
+            try db.alter(table: "club") { t in
+                t.add(column: "manualYards", .integer)
             }
         }
 

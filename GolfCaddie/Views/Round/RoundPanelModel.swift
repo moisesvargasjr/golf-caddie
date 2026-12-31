@@ -90,6 +90,12 @@ struct RoundPanelModel {
     var nextShotText: String?
     var selectedShotTitle: String?
     var hasSelection: Bool { selectedShotTitle != nil }
+    /// The picked shot has others after it (offers "this and later shots").
+    var selectedShotHasLater = false
+    /// An earlier hole left without finishing it (shown on the live hole).
+    var unfinishedHole: Int? = nil
+    /// The hole on screen is one of those: Finish hole N › here too.
+    var needsFinish = false
 
     // Clubs
     var clubs: [ClubChipModel]
@@ -169,6 +175,10 @@ struct RoundPanelModel {
     var backToLiveTitle: String { "Back to hole \(liveHoleNumber ?? holeNumber) ›" }
     /// Short version for narrow buttons.
     var backToLiveShortTitle: String { "BACK TO HOLE \(liveHoleNumber ?? holeNumber)" }
+    var finishTitle: String { needsFinish ? "Finish hole \(holeNumber) ›" : InRoundLabels.finish }
+    /// Holes next to this one, for the MOVE menu.
+    var moveNextHole: Int { holeNumber % HoleScoring.holeRange.upperBound + 1 }
+    var movePreviousHole: Int { holeNumber == 1 ? HoleScoring.holeRange.upperBound : holeNumber - 1 }
     var hintText: String {
         if reviewNext != nil { return ReviewText.reviewHint }
         return watchDetecting ? "WATCH IS DETECTING SWINGS · HOLD THE MAP TO ADD A SHOT"
@@ -215,6 +225,9 @@ struct RoundPanelActions {
     var removePenalty: (UUID) -> Void = { _ in }
     var pickClub: (Club) -> Void = { _ in }
     var deleteSelectedShot: () -> Void = {}
+    /// The picked shot belongs on another hole: (hole, and later shots too).
+    var moveSelectedShot: (Int, Bool) -> Void = { _, _ in }
+    var openUnfinishedHole: () -> Void = {}
     var doneSelection: () -> Void = {}
 
     /// Score grid (casual): a score cell, a putts cell, save.

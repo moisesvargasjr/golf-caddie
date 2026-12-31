@@ -295,14 +295,17 @@ struct ActiveRoundView: View {
                 scored[hole.holeNumber] = (score, hole.par)
             }
         }
-        var started = Set(scored.keys)
-        // The live hole with shots on it was played, just not finished.
-        if let live = controller.currentHole, !controller.currentHoleShots.isEmpty { started.insert(live.holeNumber) }
+        // A hole with shots on it was played, just not finished.
+        let unfinished = holes.filter { hole in
+            scored[hole.holeNumber] == nil && !hole.isNotPlayed
+                && ((try? ShotRepository.count(forHole: hole.id)) ?? 0) > 0
+        }.map(\.holeNumber).sorted()
+        let started = Set(scored.keys).union(unfinished)
         let lateStart = HoleScoring.lateStart(startingHole: round?.startingHole, holes: holes)
         let remaining = controller.currentHole == nil ? []
             : HoleScoring.remainingUnscored(lateStart: lateStart, scored: started)
         return EndRoundSummary(courseName: round?.courseName, scored: scored.mapValues(\.score),
-                               pars: scored.compactMapValues(\.par), remaining: remaining)
+                               pars: scored.compactMapValues(\.par), remaining: remaining, unfinished: unfinished)
     }
 
     private func performEndRound(markingNotPlayed holes: [Int] = []) {
@@ -341,6 +344,16 @@ struct EndRoundSummary: Equatable {
     var pars: [Int: Int]
     /// The holes not reached yet, in play order.
     var remaining: [Int]
+    /// Holes with shots that were never finished: no score, so not in the total.
+    var unfinished: [Int] = []
+
+    /// "Hole 4 isn't finished, so its score isn't in the total."
+    var unfinishedNote: String? {
+        guard !unfinished.isEmpty else { return nil }
+        let one = unfinished.count == 1
+        return "\(one ? "Hole" : "Holes") \(ScorecardText.holeList(unfinished)) \(one ? "isn't" : "aren't") finished, "
+            + "so \(one ? "its score isn't" : "their scores aren't") in the total. Cancel to finish \(one ? "it" : "them")."
+    }
 
     /// "61 (+5)" (to par over the holes with one), "61", or nil before a score.
     var scoreText: String? {
@@ -365,10 +378,10 @@ struct EndRoundSummary: Equatable {
 
     /// The line over the buttons: "14 OF 18 PLAYED · 61 (+5) · NOT COMPLETE".
     func footer(marking: Bool) -> String {
-        guard !remaining.isEmpty else { return ["ALL 18 SCORED", scoreText].compactMap { $0 }.joined(separator: " · ") }
+        guard !remaining.isEmpty || !unfinished.isEmpty else { return ["ALL 18 SCORED", scoreText].compactMap { $0 }.joined(separator: " · ") }
         let parts = marking
             ? ["\(18 - remaining.count) OF 18 PLAYED", scoreText, "NOT COMPLETE"]
-            : ["\(scored.count) OF 18 SCORED", "\(remaining.count) TO ADD", "NOT COMPLETE"]
+            : ["\(scored.count) OF 18 SCORED", "\(remaining.count + unfinished.count) TO ADD", "NOT COMPLETE"]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -391,6 +404,13 @@ struct EndRoundSheet: View {
                     .font(RoundFont.serifItalic(28).weight(.bold))
                     .foregroundStyle(palette.ink)
                 StampLabel(text: summary.headline, size: 10)
+            }
+            if let note = summary.unfinishedNote {
+                Text(note)
+                    .font(RoundFont.serifItalic(15))
+                    .foregroundStyle(palette.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("endRound.unfinished")
             }
             if !summary.remaining.isEmpty {
                 markToggle

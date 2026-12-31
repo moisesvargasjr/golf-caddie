@@ -384,6 +384,14 @@ extension HandScoreAndPenaltyTests {
         XCTAssertEqual(card.notPlayedHoles, [2])
     }
 
+    func testEndRoundSaysWhichHolesWereNeverFinished() {
+        let summary = EndRoundSummary(courseName: nil, scored: [1: 5], pars: [1: 4], remaining: [], unfinished: [4])
+        XCTAssertEqual(summary.unfinishedNote,
+                       "Hole 4 isn't finished, so its score isn't in the total. Cancel to finish it.")
+        XCTAssertTrue(summary.footer(marking: false).hasSuffix("NOT COMPLETE"))
+        XCTAssertNil(EndRoundSummary(courseName: nil, scored: [:], pars: [:], remaining: []).unfinishedNote)
+    }
+
     func testEndRoundSummary() {
         let summary = EndRoundSummary(courseName: "Native Oaks", scored: [1: 5, 2: 4], pars: [1: 4, 2: 4],
                                       remaining: [3, 4, 5])

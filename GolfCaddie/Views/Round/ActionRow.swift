@@ -65,8 +65,8 @@ struct ActionRow: View {
 
     @ViewBuilder
     private func primary(height: CGFloat, font: CGFloat) -> some View {
-        if model.isLiveHole {
-            PrimaryActionButton(title: InRoundLabels.finish, fontSize: font, minHeight: height,
+        if model.isLiveHole || model.needsFinish {
+            PrimaryActionButton(title: model.finishTitle, fontSize: font, minHeight: height,
                                 action: actions.finishHole)
                 .accessibilityIdentifier(InRoundAccessibilityID.finishHole)
         } else if let next = model.reviewNext {
@@ -90,5 +90,19 @@ struct PanelHint: View {
             .tracking(0.6)
             .foregroundStyle(palette.ink2)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// "HOLE 4 NOT FINISHED": the golfer walked on without finishing it. Opens it.
+struct UnfinishedHoleButton: View {
+    let hole: Int
+    let actions: RoundPanelActions
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        OutlineActionButton(title: "HOLE \(hole) NOT FINISHED ›", isAlert: true, action: actions.openUnfinishedHole)
+            .background(palette.paper, ignoresSafeAreaEdges: [])
+            .accessibilityLabel("Hole \(hole) isn't finished. Open it")
+            .accessibilityIdentifier(InRoundAccessibilityID.unfinishedHole)
     }
 }

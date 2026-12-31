@@ -15,7 +15,7 @@ final class MigrationTests: XCTestCase {
             ["v1_initial_schema", "v2_curated_course", "v3_curated_link_and_anchors",
              "v4_shot_putt_confidence", "v5_custom_clubs", "v6_shot_excluded",
              "v7_round_clubs_left_out", "v8_shot_location_source", "v9_trace_point_source",
-             "v10_hole_score_source", "v11_hole_fir_gir"]
+             "v10_hole_score_source", "v11_hole_fir_gir", "v14_club_manual_yards"]
         )
     }
 
@@ -305,6 +305,16 @@ final class MigrationTests: XCTestCase {
             try String.fetchOne(db, sql: "SELECT scoreSource FROM hole WHERE id = ?", arguments: [hole.id])
         }
         XCTAssertEqual(raw, "hand", "stored as the text the plan specifies")
+    }
+
+    // MARK: - v14
+
+    func test_v14_addsManualYards_existingClubsReadAsUnset() throws {
+        let q = try TestDatabase.makeInMemory(upTo: "v11_hole_fir_gir")
+        try Database.migrator.migrate(q, upTo: "v14_club_manual_yards")
+        let clubs = try q.read { db in try Club.fetchAll(db) }
+        XCTAssertEqual(clubs.count, Club.seedCatalog.count)
+        XCTAssertTrue(clubs.allSatisfy { $0.manualYards == nil })
     }
 
     // MARK: - v11

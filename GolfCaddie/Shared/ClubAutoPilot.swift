@@ -1,15 +1,11 @@
 import Foundation
 
-/// Suggest the club whose avg carry is closest to `yards`.
-func suggestedClubIndex(_ clubs: [WatchClub], yards: Int) -> Int? {
-    guard !clubs.isEmpty else { return nil }
-    var best = 0
-    var diff = Int.max
-    for (i, c) in clubs.enumerated() {
-        let d = abs(c.avgYards - yards)
-        if d < diff { diff = d; best = i }
-    }
-    return best
+/// Suggest the club whose yardage is closest to `yards`. Off the tee every
+/// club counts; after that the driver doesn't, unless it's all there is.
+func suggestedClubIndex(_ clubs: [WatchClub], yards: Int, isTeeShot: Bool = true) -> Int? {
+    let playable = clubs.indices.filter { isTeeShot || clubs[$0].teeOnly != true }
+    return (playable.isEmpty ? Array(clubs.indices) : playable)
+        .min { abs(clubs[$0].avgYards - yards) < abs(clubs[$1].avgYards - yards) }
 }
 
 /// "The club follows you": while in auto, the watch's selected club tracks the
@@ -44,10 +40,12 @@ struct ClubAutoPilot: Equatable {
             lastHole = hole
             lastStrokeCount = strokeCount
         }
-        guard isAuto, let yards, let idx = suggestedClubIndex(clubs, yards: yards) else { return nil }
+        guard isAuto, let yards, let idx = suggestedClubIndex(clubs, yards: yards, isTeeShot: strokeCount == 0)
+        else { return nil }
         let suggested = clubs[idx]
         guard suggested.short != currentShort else { return nil }
-        if let current = clubs.first(where: { $0.short == currentShort }) {
+        if let current = clubs.first(where: { $0.short == currentShort }),
+           strokeCount == 0 || current.teeOnly != true {
             let gain = abs(current.avgYards - yards) - abs(suggested.avgYards - yards)
             guard gain >= Self.hysteresisYards else { return nil }
         }

@@ -98,7 +98,7 @@ final class LiveSessionController: ObservableObject {
         }
         WatchSession.shared.$phoneState
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] state in self?.caddie.update(phoneState: state) }
+            .sink { [weak self] state in self?.phoneStateChanged(state) }
             .store(in: &cancellables)
         WatchCourseStore.shared.$courses
             .receive(on: DispatchQueue.main)
@@ -110,6 +110,18 @@ final class LiveSessionController: ObservableObject {
             .sink { [weak self] yards, phone in self?.runAutoPilot(yards: yards, phone: phone) }
             .store(in: &cancellables)
         Task { await WatchCourseStore.shared.fetchIfStale() }
+    }
+
+    private var lastUnfinishedHole: Int?
+
+    /// A tap on the wrist when the phone moved the round on because a hole was
+    /// left without finishing it.
+    private func phoneStateChanged(_ state: PhoneStateUpdate) {
+        caddie.update(phoneState: state)
+        if running, let left = state.unfinishedHole, left != lastUnfinishedHole {
+            WKInterfaceDevice.current().play(.notification)
+        }
+        lastUnfinishedHole = state.unfinishedHole
     }
 
     /// A phone round owns hole, club and shots; without one the watch runs on
@@ -140,6 +152,15 @@ final class LiveSessionController: ObservableObject {
         let phoneCount = phone.holeFullShots ?? phone.strokes.count
         // Anything still queued means the phone hasn't seen this hole's strokes.
         return WatchSession.shared.outstandingMessages == 0 ? phoneCount : max(phoneCount, localFullShots)
+    }
+
+    /// Strokes on the hole the WATCH is on. The phone's list is the previous
+    /// hole's while the watch is ahead of it, so a new tee would not look like one.
+    var strokesOnHole: Int {
+        let sentHere = tallyHole == caddie.holeNumber ? localFullShots : 0
+        guard !caddie.holeIsAheadOfPhone else { return sentHere }
+        let phoneCount = WatchSession.shared.phoneState.strokes.count
+        return WatchSession.shared.outstandingMessages == 0 ? phoneCount : max(phoneCount, sentHere)
     }
 
     private func noteFullShotSent() {
@@ -177,7 +198,7 @@ final class LiveSessionController: ObservableObject {
         guard running, phone.isActive else { return }
         let clubs = phone.clubs.filter { !($0.isPutter ?? ($0.short == "Pt")) }
         let pick = autoPilot.update(
-            hole: caddie.holeNumber, strokeCount: phone.strokes.count, // the watch's hole: it may be ahead of the phone's
+            hole: caddie.holeNumber, strokeCount: strokesOnHole, // the watch's hole: it may be ahead of the phone's
             yards: localYards ?? phone.distanceToGreenYards, clubs: clubs, currentShort: effectiveClubShort)
         if clubIsAuto != autoPilot.isAuto { clubIsAuto = autoPilot.isAuto }
         if let pick { applyClub(short: pick) }
@@ -196,7 +217,7 @@ final class LiveSessionController: ObservableObject {
     /// tap to catch up), so consecutive same-spot taps are real putts, not
     /// accidental double-taps (field note 2026-06-30).
     func sendPutt() {
-        WatchSession.shared.send(.command(.puttPlusOne))
+        WatchSession.shared.send(.command(.puttPlusOne, hole: caddie.holeNumber))
         WKInterfaceDevice.current().play(.success)
     }
 

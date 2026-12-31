@@ -163,7 +163,7 @@ struct ResultOrYardageCard<Accessory: View>: View {
     private var result: some View {
         HStack(alignment: .bottom, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                StampLabel(text: "FINISHED · EDITING")
+                StampLabel(text: model.needsFinish ? "NOT FINISHED" : "FINISHED · EDITING")
                 Text(model.resultText)
                     .font(RoundFont.serif(isStacked ? 30 : 26))
                     .foregroundStyle(palette.ink)

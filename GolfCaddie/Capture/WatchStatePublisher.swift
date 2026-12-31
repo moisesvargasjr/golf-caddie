@@ -68,8 +68,9 @@ final class WatchStatePublisher {
 
         let clubs = controller.clubsInPlay.map { c in
             WatchClub(short: c.shortName, name: c.name,
-                      avgYards: ClubAverages.shared.average(for: c.id) ?? c.defaultYards,
-                      isPutter: c.kind == .putter)
+                      avgYards: ClubAverages.shared.yards(for: c),
+                      isPutter: c.kind == .putter,
+                      teeOnly: c.id == Club.driverID)
         }
 
         let strokes = controller.currentHoleShots.enumerated().map { idx, shot -> WatchStroke in
@@ -115,7 +116,8 @@ final class WatchStatePublisher {
             scorecard: scorecard,
             curatedCourseId: courseId,
             holePenaltyStrokes: controller.currentHolePenaltyStrokes,
-            holeFullShots: controller.currentHoleShots.lazy.filter { !$0.isPutt }.count
+            holeFullShots: controller.currentHoleShots.lazy.filter { !$0.isPutt }.count,
+            unfinishedHole: controller.unfinishedHoleNumber()
         )
     }
 

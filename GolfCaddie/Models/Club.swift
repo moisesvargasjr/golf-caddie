@@ -35,19 +35,24 @@ struct Club: Codable, Identifiable, Hashable, Equatable, FetchableRecord, Persis
     var name: String
     var shortName: String
     var kind: ClubKind
-    /// Fallback carry (yards) shown on the watch selector until ClubAverages
-    /// has real history for this club. Editable per club.
+    /// Starting yardage, used until ClubAverages has real history for this
+    /// club. Editable per club.
     var defaultYards: Int
     var sortOrder: Int
     /// Soft delete: a club referenced by historical shots is archived, not
     /// destroyed — hidden from the bag/pickers/wire, but the Logbook keeps
     /// resolving its id to the real name.
     var isArchived: Bool = false
+    /// The golfer's own number: always used, whatever their shots say. nil =
+    /// worked out from the shots.
+    var manualYards: Int? = nil
 }
 
 extension Club {
     /// The one seed id production logic names directly (PUTT-flow fallbacks).
     static let putterID = "putter"
+    /// Suggested on the watch for tee shots only.
+    static let driverID = "driver"
 
     /// The 18 rows seeded by `v5_custom_clubs`, lifted verbatim from the old
     /// `ClubID` tables (ids = enum rawValues; carries = the old

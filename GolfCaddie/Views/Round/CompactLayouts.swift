@@ -50,6 +50,11 @@ struct FoldedLayout: View {
                                 .reportsChromeFrame("hint")
                                 .padding(.top, 10)
                         }
+                        if !showsSheet, let hole = model.unfinishedHole {
+                            UnfinishedHoleButton(hole: hole, actions: actions)
+                                .reportsChromeFrame("hint")
+                                .padding(.top, 10)
+                        }
                         if showsSheet, model.reviewNext != nil {
                             reviewExits
                                 .reportsChromeFrame("reviewExits")
@@ -192,11 +197,11 @@ struct FoldedLayout: View {
         VStack(spacing: 6) {
             if model.isLiveHole, !model.mode.tracksShots {
                 FlagFinishButton(action: actions.finishHole)
-            } else if model.isLiveHole {
-                PrimaryActionButton(title: "Finish hole", fontSize: 17, minHeight: 44, action: actions.finishHole)
+            } else if model.isLiveHole || model.needsFinish {
+                PrimaryActionButton(title: model.needsFinish ? model.finishTitle : "Finish hole", fontSize: 17, minHeight: 44, action: actions.finishHole)
                     .frame(maxHeight: .infinity)
                     .accessibilityIdentifier(InRoundAccessibilityID.finishHole)
-                if model.mode.tracksShots {
+                if model.isLiveHole, model.mode.tracksShots {
                     HStack(spacing: 5) {
                         OutlineActionButton(title: InRoundLabels.shot, isBusy: model.isMarking,
                                             action: actions.addShot)
@@ -340,6 +345,9 @@ struct PhonePortraitLayout: View {
                                 onPick: actions.openRoundHole)
                 CasualFinishRow(model: model, actions: actions)
             } else {
+                if let hole = model.unfinishedHole {
+                    UnfinishedHoleButton(hole: hole, actions: actions)
+                }
                 ActionRow(model: model, actions: actions, style: .singleRow)
             }
         }
@@ -421,6 +429,13 @@ struct ReviewClubStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Delete this shot")
+                MoveShotMenu(model: model, actions: actions) {
+                    Text("MOVE").font(RoundFont.mono(10))
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: RoundChromeMetrics.minTap)
+                        .overlay(Rectangle().strokeBorder(palette.paper, lineWidth: RoundChromeMetrics.rule))
+                        .contentShape(Rectangle())
+                }
                 Button(action: actions.doneSelection) {
                     Text("DONE").font(RoundFont.mono(10))
                         .foregroundStyle(palette.flag)

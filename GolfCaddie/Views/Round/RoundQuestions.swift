@@ -327,6 +327,14 @@ struct SelectedShotCard: View {
                             action: actions.deleteSelectedShot)
             .frame(width: width)
             .accessibilityLabel("Delete this shot")
+        MoveShotMenu(model: model, actions: actions) {
+            Text("MOVE").font(RoundFont.mono(compact ? 9 : 10)).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(palette.ink)
+                .frame(maxWidth: .infinity, minHeight: RoundChromeMetrics.minTap)
+                .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: RoundChromeMetrics.rule))
+                .contentShape(Rectangle())
+        }
+        .frame(width: width)
         PrimaryActionButton(title: "DONE", fontSize: compact ? 9 : 10, minHeight: 44, mono: true,
                             action: actions.doneSelection)
             .frame(width: width)

@@ -35,6 +35,9 @@ final class HoleSessionTests: XCTestCase {
 
         func updateShotClub(id: UUID, club: Club?) throws { calls.append("setClub") }
         func removeShot(id: UUID) throws { calls.append("removeShot") }
+        func moveShots(from id: UUID, andLater: Bool, toHole number: Int) throws {
+            calls.append("moveShots \(number) \(andLater)")
+        }
         func moveShotOnCurrentHole(id: UUID, to coordinate: CLLocationCoordinate2D) throws { calls.append("moveShot") }
         private(set) var insertAnchors: [HolePathAnchors] = []
 
@@ -63,6 +66,30 @@ final class HoleSessionTests: XCTestCase {
                                       timestamp: t0.addingTimeInterval(Double(i) * 60))
         }
         return (hole, shots)
+    }
+
+    // MARK: - Shots that belong to another hole
+
+    func testMovingShotsOffTheLiveHoleGoesThroughTheController() throws {
+        let round = try TestDatabase.seedRound()
+        let (hole, shots) = try seedPlayedHole(3, roundID: round.id)
+        let live = FakeLive(currentHole: hole)
+        let session = HoleSession(roundID: round.id, holeNumber: 3, live: live)
+        try session.moveShots(from: shots[1].id, andLater: true, toHole: 4)
+        XCTAssertEqual(live.calls, ["moveShots 4 true"])
+    }
+
+    func testMovingShotsOffAFinishedHoleRefilesThemAndRefreshesBothHoles() throws {
+        let round = try TestDatabase.seedRound()
+        let (hole, shots) = try seedPlayedHole(3, roundID: round.id)
+        let next = try TestDatabase.seedHole(roundID: round.id, holeNumber: 4)
+        let live = FakeLive(currentHole: next)
+        let session = HoleSession(roundID: round.id, holeNumber: 3, live: live)
+        try session.moveShots(from: shots[1].id, andLater: true, toHole: 4)
+        XCTAssertEqual(session.shots.map(\.id), [shots[0].id])
+        XCTAssertEqual(try ShotRepository.shotsForHole(next.id).map(\.id), [shots[1].id, shots[2].id])
+        XCTAssertEqual(live.refreshed, [[hole.id, next.id]])
+        XCTAssertThrowsError(try session.moveShots(from: shots[0].id, andLater: false, toHole: 19))
     }
 
     // MARK: - Routing

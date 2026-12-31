@@ -36,6 +36,8 @@ enum InRoundAccessibilityID {
     static let handEntry = "round.handEntry"
     static let saveEntry = "round.saveEntry"
     static let selectedShot = "round.selectedShot"
+    static let moveShot = "round.moveShot"
+    static let unfinishedHole = "round.unfinishedHole"
     static let compass = "round.compass"
     static let hideControls = "round.hideControls"
     static let showControls = "round.showControls"

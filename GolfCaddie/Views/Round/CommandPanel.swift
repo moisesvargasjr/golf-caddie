@@ -98,7 +98,9 @@ struct PanelColumn: View {
         } else if model.hasSelection {
             SelectedShotCard(model: model, actions: actions)
         } else {
-            if style.showsHint, model.showsPanelHint {
+            if let hole = model.unfinishedHole {
+                UnfinishedHoleButton(hole: hole, actions: actions)
+            } else if style.showsHint, model.showsPanelHint {
                 PanelHint(text: model.hintText)
             }
             ActionRow(model: model, actions: actions,

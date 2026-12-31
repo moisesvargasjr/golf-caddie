@@ -244,26 +244,32 @@ final class LiveShotCoordinator {
                 try? controller?.updateShotClub(id: uuid, club: nil)
             }
         case .puttPlusOne:
-            try? controller?.addPuttFromWatch(late: watchTap(identified))
+            try? controller?.onAutoLeftHole(identified.hole) {
+                try controller?.addPuttFromWatch(late: watchTap(identified))
+            }
         case let .clubChange(shortName, epoch):
             lastWatchClubEpoch = max(lastWatchClubEpoch, epoch)
             try? controller?.setCurrentClubFromGlasses(shortName: shortName)
         case .advanceHole:
             // Confirm the current hole (keeping its par) and advance — mirrors
             // the glasses advance and the phone "Next" button.
+            controller?.returnToAutoLeftHole(identified.hole)
             if let hole = controller?.currentHole {
                 try? controller?.confirmHoleAndAdvance(par: hole.par)
             }
         case .previousHole:
             controller?.stepHole(by: -1)
         case let .finishHole(putts, score, teeShot):
+            controller?.returnToAutoLeftHole(identified.hole)
             let tapped = identified.sentAt.map(Date.init(timeIntervalSince1970:)) ?? now()
             _ = try? controller?.finishHole(putts: putts, score: score, teeShot: teeShot, at: tapped)
         case let .addPenalty(kind):
             // Unknown kind (mismatched builds) still costs a stroke — "other".
             let type = PenaltyType(rawValue: kind) ?? .other
             let tapped = identified.sentAt.map(Date.init(timeIntervalSince1970:)) ?? now()
-            try? controller?.addPenaltyToCurrentHole(type: type, at: tapped)
+            try? controller?.onAutoLeftHole(identified.hole) {
+                try controller?.addPenaltyToCurrentHole(type: type, at: tapped)
+            }
         }
     }
 
