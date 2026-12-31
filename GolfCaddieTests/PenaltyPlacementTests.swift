@@ -53,13 +53,17 @@ final class PenaltyPlacementTests: XCTestCase {
         XCTAssertEqual(p.shot(for: penalty(at: 999, after: shots[1].id), in: shots)?.id, shots[1].id)
         XCTAssertEqual(p.shot(for: penalty(at: 65, after: UUID()), in: shots)?.id, shots[0].id, "its shot is gone")
         XCTAssertNil(p.shot(for: penalty(at: 65), in: []))
+        // A swing the watch delivered late is filed last, but was hit earlier.
+        var late = shots
+        late[3].timestamp = t0.addingTimeInterval(90)
+        XCTAssertEqual(p.shot(for: penalty(at: 200), in: late)?.id, shots[2].id)
     }
 
     func testGuessIsBetweenTheTwoShotsAndTowardsTheGreenAfterARehit() throws {
         let water = penalty(at: 70), second = penalty(at: 71)
         let green = CLLocationCoordinate2D(latitude: 10.0111, longitude: 20)
         let guess = try XCTUnwrap(PenaltyPlacement.guess(for: water, penalties: [water, second], shots: shots, green: green))
-        XCTAssertEqual(guess.latitude, 10.0017, accuracy: 1e-6)
+        XCTAssertEqual(guess.latitude, 10.0015, accuracy: 1e-6)
         let other = try XCTUnwrap(PenaltyPlacement.guess(for: second, penalties: [water, second], shots: shots, green: green))
         XCTAssertNotEqual(other.latitude, guess.latitude, "two after one shot don't cover each other")
 
@@ -111,7 +115,7 @@ final class PenaltyPlacementTests: XCTestCase {
         let session = session()
         try session.addPenalty(.water, afterShot: shots[1].id)
         try session.deleteShot(shots[1].id)
-        XCTAssertNil(try XCTUnwrap(session.penalties.first).afterShotID)
+        XCTAssertEqual(try XCTUnwrap(session.penalties.first).afterShotID, shots[0].id, "the shot before takes it")
         XCTAssertEqual(try follows(session), shots[0].id)
         XCTAssertEqual(session.score, 4)
     }
@@ -122,6 +126,40 @@ final class PenaltyPlacementTests: XCTestCase {
         try session.insertShot(at: CLLocationCoordinate2D(latitude: 10.0015, longitude: 20))
         XCTAssertEqual(session.shots.count, 5)
         XCTAssertEqual(try follows(session), shots[0].id)
+    }
+
+    /// Logged while playing, a penalty names no shot: its time decides.
+    func testLoggedInPlayItKeepsItsShotWhenOneIsAddedAfterIt() throws {
+        try PenaltyRepository.insert(penalty(at: 170)) // 10 s before shot 3
+        let session = session()
+        XCTAssertEqual(try follows(session), shots[1].id)
+        try session.insertShot(at: CLLocationCoordinate2D(latitude: 10.0025, longitude: 20))
+        XCTAssertEqual(session.shots.count, 5)
+        XCTAssertEqual(try follows(session), shots[1].id)
+    }
+
+    func testLoggedInPlayItGoesWithItsShotToAnotherHole() throws {
+        try PenaltyRepository.insert(penalty(at: 190))
+        try PenaltyRepository.insert(penalty(at: 70))
+        let session = session()
+        try session.moveShots(from: shots[2].id, andLater: false, toHole: 2)
+        XCTAssertEqual(try follows(session), shots[0].id)
+        XCTAssertEqual(session.penalties.count, 1)
+        let two = try XCTUnwrap(HoleRepository.hole(forRound: round.id, number: 2))
+        XCTAssertEqual(try PenaltyRepository.penaltiesForHole(two.id).map(\.afterShotID), [shots[2].id])
+    }
+
+    /// Finish gives the strokes it fills in one shared time.
+    func testDeletingAFilledInShotLeavesItsPenaltyAfterTheShotBefore() throws {
+        for shot in shots.dropFirst(2) {
+            var same = shot
+            same.timestamp = shots[3].timestamp
+            try ShotRepository.update(same)
+        }
+        let session = session()
+        try session.addPenalty(.water, afterShot: shots[2].id)
+        try session.deleteShot(shots[2].id)
+        XCTAssertEqual(try follows(session), shots[1].id, "not the putt")
     }
 
     func testItGoesWithItsShotToAnotherHole() throws {

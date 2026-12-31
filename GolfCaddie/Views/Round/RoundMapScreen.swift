@@ -129,6 +129,7 @@ struct RoundMapScreen: View {
         .onAppear(perform: setUp)
         .onDisappear { session?.close() }
         .onChange(of: sessionKey) { _, _ in syncSession() }
+        .onChange(of: session?.penalties.map(\.id)) { _, ids in closeQuestionIfPenaltyGone(ids ?? []) }
         .onChange(of: holeNumber) { _, _ in planAim = nil }
         .onChange(of: curatedCourseId) { _, _ in courseLinkChanged() }
         // Any writer (this screen, the card, the watch): totals and the hole

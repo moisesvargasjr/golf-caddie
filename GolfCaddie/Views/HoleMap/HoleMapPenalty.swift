@@ -36,7 +36,9 @@ extension HoleMapCoordinator {
     func syncPenalties(_ map: MKMapView) {
         let existing = map.annotations.compactMap { $0 as? HoleMapPenaltyAnnotation }
         let ids = Set(parent.penalties.map(\.id))
-        map.removeAnnotations(existing.filter { !ids.contains($0.pinID) })
+        let gone = existing.filter { !ids.contains($0.pinID) }
+        if gone.contains(where: { $0.pinID == draggingPinID }) { abandonDrag() }
+        map.removeAnnotations(gone)
         for penalty in parent.penalties {
             guard let annotation = existing.first(where: { $0.pinID == penalty.id }) else {
                 map.addAnnotation(HoleMapPenaltyAnnotation(penalty))
@@ -77,9 +79,13 @@ final class HoleMapPenaltyView: MKAnnotationView {
     var onTap: (UUID) -> Void = { _ in }
     var onDrag: (HoleMapPenaltyView, DragPhase) -> Void = { _, _ in }
     private static let pressSeconds = 0.25
+    /// Less than this is a slow tap, not a drag.
+    private static let dragSlop: CGFloat = 5
     private let press = PinPressRecognizer()
     /// From the finger to the marker's middle, so it doesn't jump.
     private var grip = CGSize.zero
+    private var pressedAt = CGPoint.zero
+    private var hasMoved = false
     private let box = UILabel()
     private let border = CAShapeLayer()
     private let kindLabel = UILabel()
@@ -124,7 +130,8 @@ final class HoleMapPenaltyView: MKAnnotationView {
 
     func configure(_ penalty: HoleMapPenalty, isDraggable: Bool) {
         press.isEnabled = isDraggable
-        zPriority = .max
+        // Under the shot pins, so one beside a shot doesn't take its taps.
+        zPriority = penalty.isSelected ? .max : MKAnnotationViewZPriority(rawValue: 400)
         box.text = "+\(penalty.strokes)"
         // Solid once placed; paper with a dashed edge while it is a guess.
         let isSolid = !penalty.isGuess || penalty.isSelected
@@ -142,20 +149,62 @@ final class HoleMapPenaltyView: MKAnnotationView {
         accessibilityTraits = penalty.isSelected ? [.button, .selected] : .button
     }
 
+    // MARK: Whose touch it is
+
+    private var isTouched = false
+    private var touchEndedAt = -Double.infinity
+    /// MapKit selects a pin up to about this long after the finger lifts.
+    private static let selectionLag = 0.5
+    /// A touch on this marker is under way, or only just over.
+    var hasTouch: Bool { isTouched || CACurrentMediaTime() - touchEndedAt < Self.selectionLag }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        isTouched = true
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        endTouch()
+        super.touchesEnded(touches, with: event)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        // A drag cancels the view's touch as it starts; the press ends it then.
+        if press.state != .began, press.state != .changed { endTouch() }
+        super.touchesCancelled(touches, with: event)
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        isTouched = false
+        touchEndedAt = -Double.infinity
+    }
+
+    private func endTouch() {
+        isTouched = false
+        touchEndedAt = CACurrentMediaTime()
+    }
+
     @objc private func tapped() { (annotation as? HoleMapPenaltyAnnotation).map { onTap($0.pinID) } }
 
     @objc private func pressed() {
+        if [.ended, .cancelled, .failed].contains(press.state) { endTouch() }
         guard let map = mapView else { return }
         let finger = press.location(in: map)
         switch press.state {
         case .began:
             let middle = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: map)
+            pressedAt = finger
+            hasMoved = false
             grip = CGSize(width: middle.x - finger.x, height: middle.y - finger.y)
             onDrag(self, .began)
         case .changed:
+            hasMoved = hasMoved || hypot(finger.x - pressedAt.x, finger.y - pressedAt.y) > Self.dragSlop
+            guard hasMoved else { return }
             onDrag(self, .moved(CGPoint(x: finger.x + grip.width, y: finger.y + grip.height)))
         case .ended:
-            onDrag(self, .ended)
+            onDrag(self, hasMoved ? .ended : .cancelled)
+            if !hasMoved { tapped() }
         case .cancelled, .failed:
             onDrag(self, .cancelled)
         default:

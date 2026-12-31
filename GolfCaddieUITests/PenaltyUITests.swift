@@ -36,6 +36,8 @@ final class PenaltyUITests: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.3)
         snap("3-dragged")
         XCTAssertFalse(position.exists, "dragging isn't tapping")
+        XCTAssertFalse(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Shot ' AND label ENDSWITH 'selected'")).firstMatch.exists, "nor does it pick a shot it overlaps")
         XCTAssertFalse(marker.label.contains("not placed yet"), marker.label)
 
         // Tap it: change its shot and kind.

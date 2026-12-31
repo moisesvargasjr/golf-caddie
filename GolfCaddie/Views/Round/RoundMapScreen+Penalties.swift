@@ -114,6 +114,13 @@ extension RoundMapScreen {
         }
     }
 
+    /// The one being changed was undone on the watch or glasses.
+    func closeQuestionIfPenaltyGone(_ ids: [UUID]) {
+        guard let id = penaltyDraft.editingID, !ids.contains(id) else { return }
+        penaltyDraft = PenaltyDraft()
+        if question == .penalty { question = nil }
+    }
+
     func placePenalty(_ id: UUID, at coordinate: CLLocationCoordinate2D) {
         perform("move the penalty") { try session?.movePenalty(id, to: coordinate) }
     }

@@ -8,7 +8,11 @@ enum PenaltyPlacement {
     /// before it was logged. `shots` in playing order; nil when there are none.
     static func shot(for penalty: Penalty, in shots: [Shot]) -> Shot? {
         if let given = penalty.afterShotID, let shot = shots.first(where: { $0.id == given }) { return shot }
-        return shots.last { $0.timestamp <= penalty.timestamp } ?? shots.first
+        // The latest hit, not the last filed: a watch swing can arrive late.
+        let latest = shots.filter { $0.timestamp <= penalty.timestamp }.reduce(nil as Shot?) { best, shot in
+            best.map { shot.timestamp >= $0.timestamp } ?? true ? shot : best
+        }
+        return latest ?? shots.first
     }
 
     /// `penalty` given to a shot. Its time moves there too, so it keeps its
@@ -36,7 +40,7 @@ enum PenaltyPlacement {
     // MARK: A guess, until it is placed
 
     /// Shares of the way to the shot's end; penalties after one shot spread out.
-    private static let shares = [0.7, 0.5, 0.3]
+    private static let shares = [0.5, 0.35, 0.65]
     /// A shot hit again from about the same place says nothing of where the
     /// ball went.
     private static let rehitMeters = 25.0

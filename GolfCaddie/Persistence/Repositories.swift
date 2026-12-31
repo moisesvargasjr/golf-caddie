@@ -261,6 +261,22 @@ enum PenaltyRepository {
         }
     }
 
+    /// Names the shot of each penalty on the hole that goes by its time alone
+    /// (logged while playing), before the hole's shots are moved or added to.
+    static func nameShots(holeID: UUID, _ db: GRDB.Database) throws {
+        let unnamed = try Penalty.filter(Column("holeID") == holeID && Column("afterShotID") == nil).fetchAll(db)
+        guard !unnamed.isEmpty else { return }
+        let shots = try Shot.filter(Column("holeID") == holeID && Column("excludedAt") == nil)
+            .order(Column("sequenceNumber"))
+            .fetchAll(db)
+        for penalty in unnamed {
+            guard let shot = PenaltyPlacement.shot(for: penalty, in: shots) else { continue }
+            var named = penalty
+            named.afterShotID = shot.id
+            try named.update(db)
+        }
+    }
+
     static func penaltiesForHole(_ holeID: UUID) throws -> [Penalty] {
         try Database.shared.read { db in
             try Penalty.filter(Column("holeID") == holeID)
@@ -332,6 +348,14 @@ enum ShotRepository {
     /// the same hole, atomically.
     static func deleteAndRenumber(_ shot: Shot) throws {
         try Database.shared.write { db in
+            // Its penalties stay, after the shot before it.
+            let previous = try Shot
+                .filter(Column("holeID") == shot.holeID && Column("excludedAt") == nil
+                    && Column("sequenceNumber") < shot.sequenceNumber)
+                .order(Column("sequenceNumber").desc)
+                .fetchOne(db)
+            try Penalty.filter(Column("afterShotID") == shot.id)
+                .updateAll(db, Column("afterShotID").set(to: previous?.id))
             _ = try shot.delete(db)
             try db.execute(
                 sql: """
@@ -358,6 +382,7 @@ enum ShotRepository {
         try Database.shared.write { db in
             let (source, target) = try moveTarget(for: shot.id, holeNumber: holeNumber, db)
             guard source.id != target.id else { return target }
+            try PenaltyRepository.nameShots(holeID: source.id, db)
             try move(shot.id, from: source, to: target, db)
             try Penalty.filter(Column("afterShotID") == shot.id)
                 .updateAll(db, Column("holeID").set(to: target.id))
@@ -373,6 +398,7 @@ enum ShotRepository {
         try Database.shared.write { db in
             let (source, target) = try moveTarget(for: shot.id, holeNumber: holeNumber, db)
             guard source.id != target.id, let first = try Shot.fetchOne(db, key: shot.id) else { return target }
+            try PenaltyRepository.nameShots(holeID: source.id, db)
             let tail = try Shot
                 .filter(Column("holeID") == source.id && Column("excludedAt") == nil
                     && Column("sequenceNumber") >= first.sequenceNumber)

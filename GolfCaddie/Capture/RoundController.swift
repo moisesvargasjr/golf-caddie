@@ -809,6 +809,7 @@ final class RoundController {
         guard let shot = currentHoleShots.first(where: { $0.id == id }) else { return }
         try ShotRepository.deleteAndRenumber(shot)
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
     }
 
     /// Re-pull the live hole's strokes and penalties after an out-of-band edit (a stroke moved
@@ -894,6 +895,7 @@ final class RoundController {
         let shot = try ShotRepository.insertShot(at: coordinate, holeID: hole.id, club: club,
                                                  anchors: anchors, now: Date())
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         return shot
     }
 
@@ -902,6 +904,7 @@ final class RoundController {
         guard case let .active(_, hole) = state else { throw GlassesError.noActiveHole }
         try ShotRepository.setPuttCount(putts, holeID: hole.id, putterID: resolvedPutter()?.id)
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
     }
 
     /// Hand score on the live hole (casual Finish). Updates `state` so the
@@ -928,6 +931,7 @@ final class RoundController {
         case let (shot?, nil):
             try ShotRepository.deleteAndRenumber(shot)
             currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+            currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         case let (nil, penalty?):
             try PenaltyRepository.delete(penalty)
             currentHolePenalties.removeLast()
@@ -938,6 +942,7 @@ final class RoundController {
             } else {
                 try ShotRepository.deleteAndRenumber(shot)
                 currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+                currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
             }
         }
     }
@@ -946,6 +951,7 @@ final class RoundController {
         try ShotRepository.deleteAndRenumber(shot)
         if case let .active(_, hole) = state, shot.holeID == hole.id {
             currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+            currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         }
     }
 

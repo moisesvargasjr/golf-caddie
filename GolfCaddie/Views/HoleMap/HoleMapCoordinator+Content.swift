@@ -41,6 +41,7 @@ extension HoleMapCoordinator {
     }
 
     private func removeHoleContent(from map: MKMapView) {
+        abandonDrag()
         map.removeAnnotations(map.annotations.filter { 
             $0 is HoleMapShotAnnotation || $0 is HoleMapPenaltyAnnotation || $0 is HoleMapGreenAnnotation
         })

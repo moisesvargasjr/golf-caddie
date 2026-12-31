@@ -399,6 +399,12 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
 
     func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
         guard let annotation = view.annotation else { return }
+        // MapKit also selects a shot under the penalty marker being touched.
+        let penalties = mapView.annotations.lazy.compactMap { $0 as? HoleMapPenaltyAnnotation }
+        if penalties.contains(where: { (mapView.view(for: $0) as? HoleMapPenaltyView)?.hasTouch == true }) {
+            Task { @MainActor [weak mapView] in mapView?.deselectAnnotation(annotation, animated: false) }
+            return
+        }
         if let shot = annotation as? HoleMapShotAnnotation {
             // Stays selected in MapKit (a deselect could cancel a drag that is
             // starting); `syncMapKitSelection` clears it when the screen does.
@@ -445,8 +451,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         }
     }
 
-    /// A penalty's marker, moved by its own press-and-drag. `at` is where the
-    /// marker should be, in the map's coordinates.
+    /// A penalty's marker, moved by its own press-and-drag.
     func dragPenalty(_ view: HoleMapPenaltyView, _ phase: HoleMapPenaltyView.DragPhase, on map: MKMapView) {
         guard let annotation = view.annotation as? HoleMapPenaltyAnnotation else { return }
         switch phase {
@@ -463,9 +468,21 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
             endDrag()
             parent.onMovePenalty(annotation.pinID, annotation.coordinate)
         case .cancelled:
+            guard draggingPinID == annotation.pinID else { return }
             if let dragOrigin { annotation.coordinate = dragOrigin }
             endDrag()
         }
+    }
+
+    /// The dragged pin left the map (undone on the watch, or the hole changed).
+    /// Told to the screen after this update: it can't change state during one.
+    func abandonDrag() {
+        guard draggingPinID != nil else { return }
+        draggingPinID = nil
+        dragOrigin = nil
+        loupeTracker?.stop()
+        loupeTracker = nil
+        Task { @MainActor [weak self] in self?.parent.onDragChanged(false) }
     }
 
     private func endDrag() {
