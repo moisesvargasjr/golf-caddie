@@ -7,8 +7,11 @@ import SwiftUI
 ///   review pushed right after End round, as before), never over a live round.
 /// - Delete: only a finished round, never while a round is live.
 /// - Course and share: always.
+/// - Replay: a finished round with placed shots (`ReplayLoader.canReplay`).
 struct RoundActionsAvailability: Equatable, Sendable {
     let canShare: Bool
+    /// The round has shots on the map to play back.
+    var canReplay = false
     let canResume: Bool
     let canChangeCourse: Bool
     let canDelete: Bool
@@ -17,7 +20,7 @@ struct RoundActionsAvailability: Equatable, Sendable {
     let courseTitle: String
 
     static func resolve(round: Round, canResumeHere: Bool, liveRoundActive: Bool,
-                        linkedCourseName: String?) -> RoundActionsAvailability {
+                        linkedCourseName: String?, hasReplay: Bool = false) -> RoundActionsAvailability {
         let finished = round.endedAt != nil
         let linked = round.curatedCourseId != nil
         let courseTitle: String
@@ -28,6 +31,7 @@ struct RoundActionsAvailability: Equatable, Sendable {
         }
         return RoundActionsAvailability(
             canShare: true,
+            canReplay: finished && hasReplay,
             canResume: finished && canResumeHere && !liveRoundActive,
             canChangeCourse: true,
             canDelete: finished && !liveRoundActive,
@@ -40,6 +44,7 @@ struct RoundActionsAvailability: Equatable, Sendable {
 /// sheets, the delete confirmation and the writes.
 struct RoundActionHandlers {
     var share: () -> Void = {}
+    var replay: () -> Void = {}
     var resume: () -> Void = {}
     var changeCourse: () -> Void = {}
     var unlinkCourse: () -> Void = {}
@@ -62,6 +67,10 @@ struct RoundActionsMenu: View {
             Button("Add a penalty…", action: addPenalty)
         }
         Section(title) {
+            if availability.canReplay {
+                Button(action: handlers.replay) { Label("Replay round", systemImage: "play.circle") }
+                    .accessibilityIdentifier(RoundActionsAccessibilityID.replay)
+            }
             if availability.canShare {
                 Button(action: handlers.share) { Label("Share round", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier(RoundActionsAccessibilityID.share)
@@ -106,13 +115,14 @@ struct CardRoundActionsButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Round options: share, resume, course, delete")
+        .accessibilityLabel("Round options: replay, share, resume, course, delete")
         .accessibilityIdentifier(RoundActionsAccessibilityID.cardMenu)
     }
 }
 
 enum RoundActionsAccessibilityID {
     static let cardMenu = "scorecard.roundActions"
+    static let replay = "round.actions.replay"
     static let share = "round.actions.share"
     static let resume = "round.actions.resume"
     static let course = "round.actions.course"

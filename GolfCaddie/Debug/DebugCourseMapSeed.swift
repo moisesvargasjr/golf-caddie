@@ -28,18 +28,32 @@ enum DebugCourseMapSeed {
             return existing
         }
         do {
-            return try seed()
+            return try seed(marker: marker, daysAgo: 2)
         } catch {
             NSLog("[DebugCourseMapSeed] seed failed: \(error)")
             return nil
         }
     }
 
-    private static func seed() throws -> Round {
-        let course = ((try? CourseDataRepository.allCourses()) ?? []).first { course in
+    /// `-DebugOpen replay`: an older round on the same course, hit a little
+    /// differently, for Compare with….
+    static func seedEarlierRound(like round: Round) {
+        let earlier = marker + "-earlier"
+        guard ((try? RoundRepository.allRounds()) ?? []).contains(where: { $0.notes == earlier }) == false else { return }
+        do {
+            _ = try seed(marker: earlier, daysAgo: 30, courseId: round.curatedCourseId, eastShift: 18)
+        } catch {
+            NSLog("[DebugCourseMapSeed] earlier round failed: \(error)")
+        }
+    }
+
+    private static func seed(marker: String, daysAgo: Double, courseId: String? = nil,
+                             eastShift: Double = 0) throws -> Round {
+        let courses = (try? CourseDataRepository.allCourses()) ?? []
+        let course = courses.first { $0.id == courseId } ?? courses.first { course in
             course.holes.contains { $0.teeAnchor != nil && $0.greenAnchor != nil }
         }
-        let start = Date().addingTimeInterval(-50 * 3600)
+        let start = Date().addingTimeInterval(-(daysAgo * 24 + 2) * 3600)
         let round = Round(id: UUID(), startedAt: start, endedAt: start.addingTimeInterval(4 * 3600),
                           courseName: course?.name ?? "Debug Links", notes: marker,
                           curatedCourseId: course?.id, clubsLeftOut: nil,
@@ -52,15 +66,16 @@ enum DebugCourseMapSeed {
                             par: course?.hole(number)?.par ?? DebugScorecardSeed.pars[index],
                             confirmedAt: start.addingTimeInterval(Double(number) * 600))
             try HoleRepository.insert(hole)
-            try insertShots(for: hole, index: index, from: ends.tee, to: ends.green, start: start)
+            try insertShots(for: hole, index: index, from: ends.tee, to: ends.green, start: start, eastShift: eastShift)
         }
         NSLog("[DebugCourseMapSeed] seeded course-map round \(round.id) course=\(course?.id ?? "none")")
         return round
     }
 
     private static func insertShots(for hole: Hole, index: Int, from tee: CLLocationCoordinate2D,
-                                    to green: CLLocationCoordinate2D, start: Date) throws {
-        let score = DebugScorecardSeed.scores[index]
+                                    to green: CLLocationCoordinate2D, start: Date, eastShift: Double) throws {
+        // The earlier round takes a shot more on every third hole.
+        let score = DebugScorecardSeed.scores[index] + (eastShift != 0 && index.isMultiple(of: 3) ? 1 : 0)
         let full = score - DebugScorecardSeed.putts[index]
         for sequence in 1...score {
             let isPutt = sequence > full
@@ -68,7 +83,8 @@ enum DebugCourseMapSeed {
             // putts a few metres apart on the green.
             let fraction = isPutt ? 1.0 : Double(sequence - 1) / Double(max(full, 1)) * 0.9
             let weave = isPutt ? Double(sequence - full) * 3 : (sequence.isMultiple(of: 2) ? 14.0 : -10.0)
-            let at = offset(interpolate(tee, green, fraction), east: weave, north: isPutt ? -4 : 0)
+            let shift = isPutt || sequence == 1 ? 0 : eastShift
+            let at = offset(interpolate(tee, green, fraction), east: weave + shift, north: isPutt ? -4 : 0)
             let time = start.addingTimeInterval(Double(hole.holeNumber) * 600 + Double(sequence) * 60)
             try ShotRepository.insert(Shot(
                 id: UUID(), holeID: hole.id, sequenceNumber: sequence, timestamp: time,
@@ -81,8 +97,9 @@ enum DebugCourseMapSeed {
     /// Tee and green: the course's anchors, else two points on the ring.
     private static func holeEnds(_ number: Int, course: CuratedCourse?)
         -> (tee: CLLocationCoordinate2D, green: CLLocationCoordinate2D) {
-        if let hole = course?.hole(number), let tee = hole.teeAnchor, let green = hole.greenAnchor {
-            return (tee.coordinate, green.coordinate)
+        if let hole = course?.hole(number), let green = hole.greenAnchor?.coordinate {
+            // No tee mapped: start a par 3's length south of the green.
+            return (hole.teeAnchor?.coordinate ?? offset(green, east: 0, north: -150), green)
         }
         let step = 2 * Double.pi / 18
         let a = Double(number - 1) * step

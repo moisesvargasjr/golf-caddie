@@ -15,7 +15,7 @@ enum CourseMapLoader {
             shots[hole.id] = (try? ShotRepository.shotsForHole(hole.id)) ?? []
             penalties[hole.id] = ((try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []).totalStrokes
         }
-        let anchors = anchorTable(courseId: round.curatedCourseId)
+        let anchors = HoleAnchorTable.load(courseId: round.curatedCourseId)
         let holes = CourseOutlineBuilder.holes(from: rows, shots: shots, penaltyStrokes: penalties,
                                                coursePar: { anchors.pars[$0] })
         let outlines = CourseOutlineBuilder.outlines(holes,
@@ -27,25 +27,5 @@ enum CourseMapLoader {
                                 title: CourseMapText.title(courseName: courseName),
                                 caption: CourseMapText.caption(roundText: roundText, hasCourseAnchors: hasAnchors),
                                 hasCourseAnchors: hasAnchors)
-    }
-
-    /// Every hole's anchors and par for the round's course, read once. Empty
-    /// for a round without a matched course: the map then draws only shots.
-    private static func anchorTable(courseId: String?)
-        -> (byHole: [Int: HolePathAnchors], pars: [Int: Int]) {
-        guard let courseId else { return ([:], [:]) }
-        let curated = try? CourseDataRepository.course(byId: courseId)
-        let local = (try? LocalAnchorRepository.anchorsForCourse(courseId)) ?? []
-        var byHole: [Int: HolePathAnchors] = [:]
-        var pars: [Int: Int] = [:]
-        for number in HoleScoring.holeRange {
-            let curatedHole = curated?.hole(number)
-            let localHole = local.first { $0.holeNumber == number }
-            let tee = localHole?.tee ?? curatedHole?.teeAnchor
-            let green = localHole?.green ?? curatedHole?.greenAnchor
-            byHole[number] = HolePathAnchors(tee: tee?.coordinate, green: green?.coordinate)
-            if let par = curatedHole?.par { pars[number] = par }
-        }
-        return (byHole, pars)
     }
 }

@@ -14,6 +14,8 @@ struct FinishedRoundRoute: Equatable, Sendable {
         case card
         case course
         case hole(Int)
+        /// Round replay, opened on this hole.
+        case replay(Int)
     }
 
     let screen: Screen
@@ -36,7 +38,12 @@ struct FinishedRoundRoute: Equatable, Sendable {
     }
 
     /// The round map is on screen (course map or a hole's review).
-    var showsMap: Bool { screen != .card }
+    var showsMap: Bool {
+        switch screen {
+        case .course, .hole: return true
+        case .card, .replay: return false // replay has its own, read-only map
+        }
+    }
 
     /// The whole-course pose of the map.
     var showsCourse: Bool { screen == .course }
@@ -50,6 +57,12 @@ struct FinishedRoundRoute: Equatable, Sendable {
 
     /// MAP on the card, or COURSE MAP in a hole's review.
     func openingCourse() -> FinishedRoundRoute { FinishedRoundRoute(screen: .course) }
+
+    /// Replay round, from the card or a hole's review.
+    func openingReplay(_ number: Int) -> FinishedRoundRoute {
+        guard HoleScoring.holeRange.contains(number) else { return self }
+        return FinishedRoundRoute(screen: .replay(number))
+    }
 
     func backToCard() -> FinishedRoundRoute { .card }
 

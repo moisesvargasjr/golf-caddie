@@ -33,6 +33,8 @@ struct FinishedRoundScreen: View {
     /// The course map's outlines and header; loaded on appear and refreshed
     /// whenever the course map or the card comes back (edits in a review).
     @State private var courseMap: CourseMapContent?
+    /// The round has shots to replay; read with the course map.
+    @State private var hasReplay = false
     @State private var question: RoundMapQuestion?
     @State private var curatedCourses: [CuratedCourse] = []
     @State private var showCoursePicker = false
@@ -42,13 +44,14 @@ struct FinishedRoundScreen: View {
     /// An AT THIS COURSE row: that round's card, pushed on top.
     @State private var historyRound: PushedRound?
 
-    /// `initialHole` opens straight on that hole's review and `opensCourseMap`
-    /// on the course map (DEBUG launches).
+    /// `initialHole` opens straight on that hole's review `opensCourseMap` on
+    /// the course map and `opensReplay` in the replay (DEBUG launches).
     init(round: Round, bag: [Club], initialHole: Int? = nil, opensCourseMap: Bool = false,
-         liveRoundActive: Bool = false, onResume: (() -> Void)? = nil, onClose: (() -> Void)? = nil,
+         opensReplay: Bool = false, liveRoundActive: Bool = false, onResume: (() -> Void)? = nil, onClose: (() -> Void)? = nil,
          onDeleted: (() -> Void)? = nil) {
         _round = State(initialValue: round)
-        _route = State(initialValue: .initial(hole: initialHole, courseMap: opensCourseMap))
+        let start = FinishedRoundRoute.initial(hole: initialHole, courseMap: opensCourseMap)
+        _route = State(initialValue: opensReplay ? start.openingReplay(initialHole ?? 1) : start)
         self.bag = bag
         self.liveRoundActive = liveRoundActive
         self.onResume = onResume
@@ -86,7 +89,9 @@ struct FinishedRoundScreen: View {
     /// SwiftUI keeps its identity, so the map is never rebuilt between them.
     @ViewBuilder
     private var content: some View {
-        if route.showsMap, !waitingForCourseMap {
+        if case let .replay(hole) = route.screen {
+            ReplayScreen(round: round, hole: hole, onClose: backToCard)
+        } else if route.showsMap, !waitingForCourseMap {
             RoundMapScreen(
                 mode: .review,
                 roundID: round.id,
@@ -158,6 +163,7 @@ struct FinishedRoundScreen: View {
     private var actionHandlers: RoundActionHandlers {
         RoundActionHandlers(
             share: share,
+            replay: openReplay,
             resume: { onResume?() },
             changeCourse: { showCoursePicker = true },
             unlinkCourse: { setCourse(nil) },
@@ -172,7 +178,8 @@ struct FinishedRoundScreen: View {
 
     private var availability: RoundActionsAvailability {
         RoundActionsAvailability.resolve(round: round, canResumeHere: onResume != nil,
-                                         liveRoundActive: liveRoundActive, linkedCourseName: linkedCourseName)
+                                         liveRoundActive: liveRoundActive, linkedCourseName: linkedCourseName,
+                                         hasReplay: hasReplay)
     }
 
     private var linkedCourseName: String? {
@@ -222,7 +229,14 @@ struct FinishedRoundScreen: View {
         route = route.openingCourse()
     }
 
+    /// From a hole's review, on that hole; from the card, at the start.
+    private func openReplay() {
+        question = nil
+        route = route.openingReplay(route.reviewHole ?? HoleScoring.holeRange.lowerBound)
+    }
+
     private func reloadCourseMap() {
+        hasReplay = ReplayLoader.canReplay(round)
         courseMap = CourseMapLoader.load(round: round, courseName: linkedCourseName ?? round.courseName)
     }
 

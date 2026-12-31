@@ -45,6 +45,7 @@ struct HomeView: View {
     @State private var debugReviewHole: Int?
     /// `-DebugOpen course-map`: the round opens on its course map (PR 8).
     @State private var debugOpensCourseMap = false
+    @State private var debugOpensReplay = false
     #endif
 
     private var layout: HomeLayout { HomeLayout.resolve(display) }
@@ -109,7 +110,8 @@ struct HomeView: View {
         .navigationDestination(isPresented: debugRoundShown) {
             if let round = debugRound {
                 FinishedRoundScreen(round: round, bag: bag, initialHole: debugReviewHole,
-                                    opensCourseMap: debugOpensCourseMap, onDeleted: { refresh() })
+                                    opensCourseMap: debugOpensCourseMap, opensReplay: debugOpensReplay,
+                                    onDeleted: { refresh() })
             }
         }
         #endif
@@ -147,11 +149,15 @@ struct HomeView: View {
     /// `-DebugOpen course-map [-DebugReviewHole N]`: a finished round with
     /// every shot placed, opened on its course map (`DebugCourseMapSeed`),
     /// or zoomed into hole N with COURSE MAP to go back out.
-    private func openDebugCourseMap() {
+    /// `-DebugOpen replay`: the same round's replay, with a second round on
+    /// that course to compare with.
+    private func openDebugCourseMap(replay: Bool = false) {
         guard let round = DebugCourseMapSeed.round() else { return }
+        if replay { DebugCourseMapSeed.seedEarlierRound(like: round) }
         let requested = UserDefaults.standard.integer(forKey: "DebugReviewHole")
         debugReviewHole = HoleScoring.holeRange.contains(requested) ? requested : nil
-        debugOpensCourseMap = true
+        debugOpensCourseMap = !replay
+        debugOpensReplay = replay
         debugRound = round
     }
     #endif
@@ -280,6 +286,7 @@ struct HomeView: View {
         case "roundcard": debugRound = DebugScorecardSeed.finishedRound()
         case "review-round": openDebugReview()
         case "course-map": openDebugCourseMap()
+        case "replay": openDebugCourseMap(replay: true)
         case "course-preview": openDebugCoursePreview()
         default: break
         }
