@@ -290,6 +290,16 @@ enum Database {
             }
         }
 
+        // Where a penalty belongs: the shot it follows (NULL = the one hit
+        // before `timestamp`) and where the ball went (NULL = not placed).
+        migrator.registerMigration("v15_penalty_position") { db in
+            try db.alter(table: "penalty") { t in
+                t.add(column: "afterShotID", .text).references("shot", onDelete: .setNull)
+                t.add(column: "latitude", .double)
+                t.add(column: "longitude", .double)
+            }
+        }
+
         return migrator
     }
 }

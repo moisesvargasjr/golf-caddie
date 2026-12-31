@@ -48,7 +48,10 @@ final class HoleSessionTests: XCTestCase {
                         latitude: coordinate.latitude, longitude: coordinate.longitude, gpsAccuracy: nil,
                         hadGPS: true, club: nil, source: .manual, notes: nil)
         }
-        func addPenaltyToCurrentHole(type: PenaltyType, at timestamp: Date) throws { calls.append("addPenalty") }
+        func insertPenaltyOnCurrentHole(_ penalty: Penalty) throws { calls.append("addPenalty") }
+        func modifyPenaltyOnCurrentHole(id: UUID, _ change: (inout Penalty) -> Void) throws {
+            calls.append("modifyPenalty")
+        }
         func removePenaltyFromCurrentHole(id: UUID) throws { calls.append("removePenalty") }
         func setPuttsOnCurrentHole(_ putts: Int) throws { calls.append("setPutts") }
         func setHandScoreOnCurrentHole(strokes: Int, putts: Int?) throws { calls.append("setHandScore") }
@@ -106,12 +109,13 @@ final class HoleSessionTests: XCTestCase {
         try session.insertShot(at: CLLocationCoordinate2D(latitude: 33.0015, longitude: lon))
         try session.deleteShot(shots[1].id)
         try session.addPenalty(.water)
+        try session.movePenalty(UUID(), afterShot: shots[0].id)
         try session.removePenalty(UUID())
         try session.setPutts(2)
         try session.setHandScore(strokes: 5, putts: 2)
 
         XCTAssertEqual(live.calls, ["setClub", "moveShot", "insertShot", "removeShot", "addPenalty",
-                                    "removePenalty", "setPutts", "setHandScore"])
+                                    "modifyPenalty", "removePenalty", "setPutts", "setHandScore"])
         XCTAssertEqual(try ShotRepository.shotsForHole(hole.id).count, 3, "the store wasn't written directly")
     }
 

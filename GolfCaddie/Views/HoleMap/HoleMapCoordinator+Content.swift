@@ -41,7 +41,9 @@ extension HoleMapCoordinator {
     }
 
     private func removeHoleContent(from map: MKMapView) {
-        map.removeAnnotations(map.annotations.filter { $0 is HoleMapShotAnnotation || $0 is HoleMapGreenAnnotation })
+        map.removeAnnotations(map.annotations.filter { 
+            $0 is HoleMapShotAnnotation || $0 is HoleMapPenaltyAnnotation || $0 is HoleMapGreenAnnotation
+        })
         map.removeOverlays(map.overlays.filter { $0 is HoleMapShotLine || $0 is HoleMapAimLine })
         removePlan(from: map)
         MapTrailStyle.sync([], in: map, lastKey: &lastTrailKey)
@@ -63,6 +65,7 @@ extension HoleMapCoordinator {
 
     func syncHoleContent(_ map: MKMapView) {
         syncShotPins(map)
+        syncPenalties(map)
         syncGreen(map)
         syncShotLine(map)
         syncAimLine(map)
@@ -93,7 +96,7 @@ extension HoleMapCoordinator {
             }
             annotation.shot = shot
             // Never move the pin under the player's finger.
-            if draggingShotID != shot.id, !Self.same(annotation.coordinate, coordinate) {
+            if draggingPinID != shot.id, !Self.same(annotation.coordinate, coordinate) {
                 annotation.coordinate = coordinate
             }
             if annotation.style != style {
@@ -106,7 +109,7 @@ extension HoleMapCoordinator {
     /// MapKit keeps a tapped pin selected; drop that when the screen's
     /// selection moved on, so the pin can be tapped again.
     private func syncMapKitSelection(_ map: MKMapView) {
-        guard draggingShotID == nil else { return }
+        guard draggingPinID == nil else { return }
         for annotation in map.selectedAnnotations {
             guard let shot = annotation as? HoleMapShotAnnotation, shot.shotID != parent.selectedShotID else { continue }
             map.deselectAnnotation(shot, animated: false)
@@ -208,6 +211,18 @@ extension HoleMapCoordinator {
                 ?? HoleMapPinView(annotation: annotation, reuseIdentifier: HoleMapPinView.reuseID)
             view.annotation = annotation
             view.configure(shot.style)
+            return view
+        }
+        if let penalty = annotation as? HoleMapPenaltyAnnotation {
+            let view = (mapView.dequeueReusableAnnotationView(withIdentifier: HoleMapPenaltyView.reuseID)
+                as? HoleMapPenaltyView)
+                ?? HoleMapPenaltyView(annotation: annotation, reuseIdentifier: HoleMapPenaltyView.reuseID)
+            view.annotation = annotation
+            view.onTap = { [weak self] id in self?.parent.onSelectPenalty(id) }
+            view.onDrag = { [weak self, weak mapView] view, phase in
+                if let mapView { self?.dragPenalty(view, phase, on: mapView) }
+            }
+            view.configure(penalty.penalty, isDraggable: parent.mode.allowsPinDrag)
             return view
         }
         if let badge = annotation as? HoleMapBadgeAnnotation {

@@ -47,7 +47,9 @@ struct ReplayHole {
     }
 
     /// Everything on the hole with a place on the map.
-    var coordinates: [CLLocationCoordinate2D] { events.flatMap { [$0.from, $0.to].compactMap { $0 } } }
+    var coordinates: [CLLocationCoordinate2D] {
+        events.flatMap { [$0.from, $0.to].compactMap { $0 } } + penalties.compactMap(\.spot)
+    }
 }
 
 /// A full shot, or all of a hole's putts together.
@@ -79,10 +81,11 @@ struct ReplayEvent {
     }
 }
 
-/// A penalty: in the shot list only, as it has no location.
-struct ReplayPenalty: Equatable {
+struct ReplayPenalty {
     let name: String
     let strokes: Int
+    /// Where the ball went; nil unless the golfer put it on the map.
+    let spot: CLLocationCoordinate2D?
     /// It counts once this many events are finished.
     let afterEvents: Int
 }
@@ -98,11 +101,11 @@ enum ReplayHoleBuilder {
         let ordered = status == .tracked ? shots.sorted { $0.sequenceNumber < $1.sequenceNumber } : []
         let full = ordered.filter { !$0.isPutt }, putts = ordered.filter(\.isPutt)
         let firstPutt = putts.lazy.compactMap(coordinate).first
-        let events = fullShots(full, lastEnd: firstPutt ?? green, clubName: clubName)
+        let events = fullShots(full, lastEnd: firstPutt ?? green, clubName: clubName,
+                               penaltySpot: { PenaltyPlacement.spot(after: $0, penalties: penalties, shots: ordered) })
             + puttEvent(putts, at: firstPutt ?? green)
-        let starts = full.map(\.timestamp) + putts.prefix(1).map(\.timestamp)
         return ReplayHole(number: number, par: par, yards: yards, score: score, status: status, events: events,
-                          penalties: status == .tracked ? place(penalties, starts: starts) : [])
+                          penalties: status == .tracked ? place(penalties, after: ordered, full: full) : [])
     }
 
     private static func status(of hole: Hole?) -> ReplayHole.Status {
@@ -111,17 +114,20 @@ enum ReplayHoleBuilder {
         return hole.isHandScored ? .handScored : .tracked
     }
 
-    /// Each shot ends where the next was hit; the last at `lastEnd`.
+    /// Each shot ends where the next was hit, or where its ball was lost; the
+    /// last at `lastEnd`.
     private static func fullShots(_ shots: [Shot], lastEnd: CLLocationCoordinate2D?,
-                                  clubName: (String?) -> String?) -> [ReplayEvent] {
+                                  clubName: (String?) -> String?,
+                                  penaltySpot: (Shot) -> CLLocationCoordinate2D?) -> [ReplayEvent] {
         shots.enumerated().map { index, shot in
             let isLast = index == shots.count - 1
             let from = coordinate(shot)
-            let end = isLast ? lastEnd : coordinate(shots[index + 1])
+            let lost = penaltySpot(shot)
+            let end = lost ?? (isLast ? lastEnd : coordinate(shots[index + 1]))
             let to = from == nil ? nil : end
             return ReplayEvent(kind: .shot(number: shot.sequenceNumber, club: clubName(shot.club)),
                                from: from, to: to, yards: yards(from, to),
-                               endIsApproximate: isLast && to != nil)
+                               endIsApproximate: isLast && lost == nil && to != nil)
         }
     }
 
@@ -131,11 +137,13 @@ enum ReplayHoleBuilder {
                             endIsApproximate: true)]
     }
 
-    /// After the shot that was hit before the penalty was logged.
-    private static func place(_ penalties: [Penalty], starts: [Date]) -> [ReplayPenalty] {
+    /// Each after its shot's event; the putts are one event, the last.
+    private static func place(_ penalties: [Penalty], after shots: [Shot], full: [Shot]) -> [ReplayPenalty] {
         penalties.sorted { $0.timestamp < $1.timestamp }.map { penalty in
-            ReplayPenalty(name: penalty.type.displayName, strokes: penalty.strokeCount,
-                          afterEvents: max(1, starts.filter { $0 <= penalty.timestamp }.count))
+            let shot = PenaltyPlacement.shot(for: penalty, in: shots)
+            let index = shot.map { shot in full.firstIndex { $0.id == shot.id } ?? full.count } ?? 0
+            return ReplayPenalty(name: penalty.type.displayName, strokes: penalty.strokeCount,
+                                 spot: PenaltyPlacement.spot(penalty), afterEvents: index + 1)
         }
     }
 

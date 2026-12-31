@@ -14,7 +14,8 @@ protocol LiveHoleEditing: AnyObject {
     func moveShotOnCurrentHole(id: UUID, to coordinate: CLLocationCoordinate2D) throws
     @discardableResult
     func insertShot(at coordinate: CLLocationCoordinate2D, club: Club?, anchors: HolePathAnchors) throws -> Shot
-    func addPenaltyToCurrentHole(type: PenaltyType, at timestamp: Date) throws
+    func insertPenaltyOnCurrentHole(_ penalty: Penalty) throws
+    func modifyPenaltyOnCurrentHole(id: UUID, _ change: (inout Penalty) -> Void) throws
     func removePenaltyFromCurrentHole(id: UUID) throws
     func setPuttsOnCurrentHole(_ putts: Int) throws
     func setHandScoreOnCurrentHole(strokes: Int, putts: Int?) throws
@@ -42,6 +43,7 @@ protocol HoleStore {
     func insertShot(at coordinate: CLLocationCoordinate2D, holeID: UUID, club: Club?,
                     anchors: HolePathAnchors) throws -> Shot
     func insertPenalty(_ penalty: Penalty) throws
+    func modifyPenalty(_ id: UUID, _ change: (inout Penalty) -> Void) throws
     func deletePenalty(_ penalty: Penalty) throws
     func setPuttCount(_ putts: Int, holeID: UUID) throws
     @discardableResult
@@ -82,6 +84,10 @@ struct RepositoryHoleStore: HoleStore {
     }
 
     func insertPenalty(_ penalty: Penalty) throws { try PenaltyRepository.insert(penalty) }
+
+    func modifyPenalty(_ id: UUID, _ change: (inout Penalty) -> Void) throws {
+        guard try PenaltyRepository.modify(id, change) != nil else { throw HoleEditError.notFound }
+    }
 
     func deletePenalty(_ penalty: Penalty) throws { try PenaltyRepository.delete(penalty) }
 

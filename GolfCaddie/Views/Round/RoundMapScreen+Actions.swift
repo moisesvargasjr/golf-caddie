@@ -12,15 +12,18 @@ extension RoundMapScreen {
             openHoleGrid: host.openHoleGrid,
             backToLive: { go(.live) },
             addShot: logShot,
-            askPenalty: { open(.penalty) },
+            askPenalty: { askPenalty() },
+            askPenaltyAfter: { askPenalty(after: $0) },
+            editPenalty: editPenalty,
+            stepPenaltyShot: stepPenaltyShot,
             finishHole: finishHole,
             pickPutts: { puttsChoice = $0 },
             pickTeeShot: { teeShotChoice = FairwayAndGreen.toggled(teeShotChoice, $0) },
             confirmFinish: confirmFinish,
-            pickPenalty: addPenalty,
+            pickPenalty: pickPenalty,
             cancelQuestion: { question = nil },
             selectShot: toggleSelection,
-            removePenalty: { id in perform("remove the penalty") { try session?.removePenalty(id) } },
+            removePenalty: removePenalty,
             pickClub: pickClub,
             deleteSelectedShot: deleteSelectedShot,
             moveSelectedShot: moveSelectedShot,
@@ -174,16 +177,6 @@ extension RoundMapScreen {
     private func open(_ next: RoundMapQuestion) {
         selectedShotID = nil
         question = next
-    }
-
-    private func addPenalty(_ type: PenaltyType) {
-        let number = holeNumber
-        perform("add the penalty") {
-            try session?.addPenalty(type)
-            question = nil
-            toast = RoundToast(text: PenaltyOption.addedText(type, holeNumber: number))
-            refreshRoundScore()
-        }
     }
 
     private func saveEntry() {

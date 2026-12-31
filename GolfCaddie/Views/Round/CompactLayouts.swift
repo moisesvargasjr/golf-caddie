@@ -407,7 +407,7 @@ struct PhoneLandscapeLayout: View {
 }
 
 /// The club strip over the review panel while a shot is picked: SHOT n · CLUB,
-/// DELETE SHOT and DONE in a flag-red header, then the clubs sideways.
+/// DELETE, + PEN, MOVE and DONE in a flag-red header, then the clubs sideways.
 struct ReviewClubStrip: View {
     let model: RoundPanelModel
     let actions: RoundPanelActions
@@ -421,7 +421,7 @@ struct ReviewClubStrip: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
                 Button(action: actions.deleteSelectedShot) {
-                    Text("DELETE SHOT").font(RoundFont.mono(10))
+                    Text("DELETE").font(RoundFont.mono(10))
                         .padding(.horizontal, 10)
                         .frame(minHeight: RoundChromeMetrics.minTap)
                         .overlay(Rectangle().strokeBorder(palette.paper, lineWidth: RoundChromeMetrics.rule))
@@ -429,6 +429,16 @@ struct ReviewClubStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Delete this shot")
+                Button(action: actions.askPenalty) {
+                    Text("+ PEN").font(RoundFont.mono(10))
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: RoundChromeMetrics.minTap)
+                        .overlay(Rectangle().strokeBorder(palette.paper, lineWidth: RoundChromeMetrics.rule))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add a penalty after this shot")
+                .accessibilityIdentifier(InRoundAccessibilityID.addPenalty)
                 MoveShotMenu(model: model, actions: actions) {
                     Text("MOVE").font(RoundFont.mono(10))
                         .padding(.horizontal, 10)

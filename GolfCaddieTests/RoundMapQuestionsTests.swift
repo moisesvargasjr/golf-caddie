@@ -4,6 +4,12 @@ import XCTest
 /// The penalty and putts questions and the hand-score entry.
 @MainActor
 final class RoundMapQuestionsTests: XCTestCase {
+    func testAddedPenaltyTextSaysWhereAndHowToPlaceIt() {
+        XCTAssertEqual(PenaltyOption.addedText(.water, holeNumber: 8), "WATER · +1 on hole 8")
+        XCTAssertEqual(PenaltyOption.addedText(.water, holeNumber: 8, afterShot: 2, isOnMap: true),
+                       "WATER · +1 after shot 2 · drag its marker to the spot")
+    }
+
     // MARK: Penalty
 
     func testPenaltyOptionsInOrder() {

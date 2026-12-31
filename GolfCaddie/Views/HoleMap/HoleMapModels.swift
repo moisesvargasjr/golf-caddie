@@ -72,6 +72,11 @@ enum HoleMapAccessibility {
         return parts.joined(separator: ", ")
     }
 
+    /// "Water penalty, plus 1, not placed yet".
+    static func penaltyLabel(title: String, strokes: Int, isGuess: Bool) -> String {
+        "\(title.capitalized) penalty, plus \(strokes)" + (isGuess ? ", not placed yet" : "")
+    }
+
     /// "Hole 7, score 5, tap to review" (as on the course-map canvas).
     static func holeBadgeLabel(number: Int, score: Int?) -> String {
         guard let score else { return "Hole \(number), tap to review" }

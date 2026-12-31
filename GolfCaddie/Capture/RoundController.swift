@@ -842,14 +842,26 @@ final class RoundController {
     /// consumers (the shot list, the score) wouldn't see the new penalty
     /// until something else rebuilt them.
     func addPenaltyToCurrentHole(type: PenaltyType, at timestamp: Date = Date()) throws {
-        guard case let .active(_, hole) = state else {
-            throw GlassesError.noActiveHole
-        }
+        guard let hole = currentHole else { throw GlassesError.noActiveHole }
         // Strokes come from the type (wrong ball = 2). A late-delivered watch
-        // penalty keeps its tap time.
-        let penalty = Penalty.make(holeID: hole.id, type: type, at: timestamp)
+        // penalty keeps its tap time, which puts it after the right shot even
+        // when that shot arrives later still.
+        try insertPenaltyOnCurrentHole(Penalty.make(holeID: hole.id, type: type, at: timestamp))
+    }
+
+    func insertPenaltyOnCurrentHole(_ penalty: Penalty) throws {
+        guard case .active = state else { throw GlassesError.noActiveHole }
         try PenaltyRepository.insert(penalty)
-        currentHolePenalties.append(penalty)
+        currentHolePenalties = (currentHolePenalties + [penalty]).sorted { $0.timestamp < $1.timestamp }
+    }
+
+    /// Change one penalty on the active hole: its type, shot or spot.
+    func modifyPenaltyOnCurrentHole(id: UUID, _ change: (inout Penalty) -> Void) throws {
+        guard case .active = state, let changed = try PenaltyRepository.modify(id, change) else {
+            throw HoleEditError.notFound
+        }
+        currentHolePenalties = currentHolePenalties.map { $0.id == id ? changed : $0 }
+            .sorted { $0.timestamp < $1.timestamp }
     }
 
     // MARK: - Live-hole editing (HoleSession routes here for the live hole)

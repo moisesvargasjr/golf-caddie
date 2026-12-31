@@ -249,6 +249,18 @@ enum PenaltyRepository {
         }
     }
 
+    /// Changes a penalty as it is stored now: a copy held in memory may name a
+    /// shot deleted since. nil when it is gone.
+    @discardableResult
+    static func modify(_ id: UUID, _ change: (inout Penalty) -> Void) throws -> Penalty? {
+        try Database.shared.write { db in
+            guard var penalty = try Penalty.fetchOne(db, key: id) else { return nil }
+            change(&penalty)
+            try penalty.update(db)
+            return penalty
+        }
+    }
+
     static func penaltiesForHole(_ holeID: UUID) throws -> [Penalty] {
         try Database.shared.read { db in
             try Penalty.filter(Column("holeID") == holeID)
@@ -345,7 +357,10 @@ enum ShotRepository {
     static func moveToHole(_ shot: Shot, holeNumber: Int) throws -> Hole {
         try Database.shared.write { db in
             let (source, target) = try moveTarget(for: shot.id, holeNumber: holeNumber, db)
-            if source.id != target.id { try move(shot.id, from: source, to: target, db) }
+            guard source.id != target.id else { return target }
+            try move(shot.id, from: source, to: target, db)
+            try Penalty.filter(Column("afterShotID") == shot.id)
+                .updateAll(db, Column("holeID").set(to: target.id))
             return target
         }
     }
@@ -367,7 +382,9 @@ enum ShotRepository {
             let keepOrder = try Shot.filter(Column("holeID") == target.id).isEmpty(db)
             for stroke in tail { try move(stroke.id, from: source, to: target, appending: keepOrder, db) }
             try Penalty
-                .filter(Column("holeID") == source.id && Column("timestamp") >= first.timestamp)
+                .filter(Column("holeID") == source.id
+                    && (tail.map(\.id).contains(Column("afterShotID"))
+                        || (Column("afterShotID") == nil && Column("timestamp") >= first.timestamp)))
                 .updateAll(db, Column("holeID").set(to: target.id))
             return target
         }

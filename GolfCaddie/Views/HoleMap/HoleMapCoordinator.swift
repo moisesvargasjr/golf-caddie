@@ -19,7 +19,8 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
     var lastCourseKey: String?
     var lastAimUserCoord: CLLocationCoordinate2D?
     var lastAimGreen: CLLocationCoordinate2D?
-    var draggingShotID: UUID?
+    /// The shot or penalty being dragged.
+    var draggingPinID: UUID?
     private var dragOrigin: CLLocationCoordinate2D?
 
     // Framing state.
@@ -378,7 +379,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
     private func settleAnimatedFrame(_ map: MKMapView) {
         guard let target = animatingTo else { return }
         animatingTo = nil
-        guard parent.controller.isAutoFraming, draggingShotID == nil, !isUserGesture(map),
+        guard parent.controller.isAutoFraming, draggingPinID == nil, !isUserGesture(map),
               !rig.landed(target, on: map) else { return }
         rig.correct(to: target, on: map)
         logFrame(target, map: map)
@@ -388,7 +389,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         guard parent.mode == .live else { return }
         syncAimLine(mapView)
         syncPlan(mapView)
-        guard parent.controller.isAutoFraming, draggingShotID == nil,
+        guard parent.controller.isAutoFraming, draggingPinID == nil,
               let here = userLocation.location?.coordinate, CLLocationCoordinate2DIsValid(here) else { return }
         if let last = lastFrameUserCoord, Distance.meters(from: last, to: here) < Self.walkReframeMeters { return }
         reframe(mapView, animated: true)
@@ -402,6 +403,11 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
             // Stays selected in MapKit (a deselect could cancel a drag that is
             // starting); `syncMapKitSelection` clears it when the screen does.
             parent.onSelectShot(shot.shotID)
+            return
+        }
+        // It has its own tap and drag (`HoleMapPenaltyView`).
+        if annotation is HoleMapPenaltyAnnotation {
+            Task { @MainActor [weak mapView] in mapView?.deselectAnnotation(annotation, animated: false) }
             return
         }
         if let badge = annotation as? HoleMapBadgeAnnotation {
@@ -419,7 +425,7 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         guard let annotation = view.annotation as? HoleMapShotAnnotation else { return }
         switch newState {
         case .starting:
-            draggingShotID = annotation.shotID
+            draggingPinID = annotation.shotID
             dragOrigin = annotation.coordinate
             view.dragState = .dragging
             parent.onDragChanged(true)
@@ -439,8 +445,31 @@ final class HoleMapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizer
         }
     }
 
+    /// A penalty's marker, moved by its own press-and-drag. `at` is where the
+    /// marker should be, in the map's coordinates.
+    func dragPenalty(_ view: HoleMapPenaltyView, _ phase: HoleMapPenaltyView.DragPhase, on map: MKMapView) {
+        guard let annotation = view.annotation as? HoleMapPenaltyAnnotation else { return }
+        switch phase {
+        case .began:
+            draggingPinID = annotation.pinID
+            dragOrigin = annotation.coordinate
+            parent.onDragChanged(true)
+            startLoupe(following: view, on: map)
+        case let .moved(point):
+            guard draggingPinID == annotation.pinID else { return }
+            annotation.coordinate = map.convert(point, toCoordinateFrom: map)
+        case .ended:
+            guard draggingPinID == annotation.pinID else { return }
+            endDrag()
+            parent.onMovePenalty(annotation.pinID, annotation.coordinate)
+        case .cancelled:
+            if let dragOrigin { annotation.coordinate = dragOrigin }
+            endDrag()
+        }
+    }
+
     private func endDrag() {
-        draggingShotID = nil
+        draggingPinID = nil
         dragOrigin = nil
         parent.onDragChanged(false)
         loupeTracker?.stop()

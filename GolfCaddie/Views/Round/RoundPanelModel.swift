@@ -32,6 +32,23 @@ struct PenaltyRowModel: Identifiable, Equatable {
     let id: UUID
     let title: String
     let strokes: Int
+    /// The shot it is listed under (`PenaltyPlacement`); nil = no shots.
+    var afterShotID: UUID? = nil
+}
+
+/// What the penalty question shows: a new one, or one being changed.
+struct PenaltyFormModel: Equatable {
+    /// The penalty being changed; nil while adding one.
+    var editingID: UUID? = nil
+    var pickedType: PenaltyType? = nil
+    /// "AFTER SHOT 2 · 7i"; nil on a hole without shots.
+    var positionText: String? = nil
+    var canStepBack = false
+    var canStepForward = false
+    /// The marker is on the map, so it can be dragged.
+    var isOnMap = false
+
+    var title: String { editingID == nil ? "Penalty · what happened?" : "Change this penalty" }
 }
 
 struct ClubChipModel: Identifiable, Equatable {
@@ -86,9 +103,14 @@ struct RoundPanelModel {
     // Shots
     var shotRows: [ShotRowModel]
     var penaltyRows: [PenaltyRowModel]
+    var penaltyForm = PenaltyFormModel()
     /// "2 · 8i · NEXT" on the live hole.
     var nextShotText: String?
     var selectedShotTitle: String?
+    /// The penalties listed right under a shot.
+    func penaltyRows(after shotID: UUID) -> [PenaltyRowModel] { penaltyRows.filter { $0.afterShotID == shotID } }
+    /// + between two shots: a tracked hole whose shots can be edited.
+    var offersPenaltyBetweenShots: Bool { mode.tracksShots && state != .entry }
     var hasSelection: Bool { selectedShotTitle != nil }
     /// The picked shot has others after it (offers "this and later shots").
     var selectedShotHasLater = false
@@ -211,7 +233,14 @@ struct RoundPanelActions {
     var backToLive: () -> Void = {}
 
     var addShot: () -> Void = {}
+    /// + PENALTY: after the picked shot, else the last one.
     var askPenalty: () -> Void = {}
+    /// + between two shots.
+    var askPenaltyAfter: (UUID) -> Void = { _ in }
+    /// A penalty tapped in the list or on the map.
+    var editPenalty: (UUID) -> Void = { _ in }
+    /// The question's ‹ ›: the shot before or after.
+    var stepPenaltyShot: (Int) -> Void = { _ in }
     var finishHole: () -> Void = {}
 
     var pickPutts: (Int) -> Void = { _ in }

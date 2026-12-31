@@ -138,60 +138,6 @@ struct TeeShotPicker: View {
     }
 }
 
-/// + PENALTY: "what happened?" — OB or lost, water, unplayable, wrong ball
-/// (+2), other. Replaces `PenaltySheet`.
-struct PenaltyQuestion: View {
-    let model: RoundPanelModel
-    let actions: RoundPanelActions
-    var presentation: QuestionPresentation = .panel
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let sheet = presentation.isSheet
-        VStack(alignment: .leading, spacing: sheet ? 12 : 8) {
-            Text("Penalty · what happened?")
-                .font(RoundFont.serif(sheet ? 22 : 17))
-                .foregroundStyle(palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: sheet ? 8 : 5),
-                                GridItem(.flexible(), spacing: sheet ? 8 : 5)],
-                      spacing: sheet ? 8 : 5) {
-                ForEach(PenaltyOption.all) { option in
-                    Button { actions.pickPenalty(option.type) } label: {
-                        VStack(spacing: 1) {
-                            Text(option.title).font(RoundFont.mono(sheet ? 12 : 10)).foregroundStyle(palette.ink)
-                            Text(option.costText).font(RoundFont.mono(sheet ? 9 : 8)).foregroundStyle(palette.red)
-                        }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(2)
-                        .frame(maxWidth: .infinity, minHeight: sheet ? 52 : 44)
-                        .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: RoundChromeMetrics.rule))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(option.type.displayName), plus \(option.strokes)")
-                }
-            }
-            Button(action: actions.cancelQuestion) {
-                Text("CANCEL")
-                    .font(RoundFont.mono(sheet ? 11 : 10))
-                    .foregroundStyle(palette.ink2)
-                    .padding(.horizontal, 24)
-                    .frame(maxWidth: sheet ? nil : .infinity, minHeight: RoundChromeMetrics.minTap)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-        }
-        .padding(sheet ? 0 : 10)
-        .overlay { if !sheet { Rectangle().strokeBorder(palette.red, lineWidth: RoundChromeMetrics.rule) } }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(InRoundAccessibilityID.penaltyQuestion)
-    }
-}
-
 /// Strokes + putts for a hole that wasn't tracked (late start, skipped hole)
 /// in tracking mode and review (casual uses `ScoreGrid`).
 struct HandScoreEntry: View {
@@ -327,6 +273,10 @@ struct SelectedShotCard: View {
                             action: actions.deleteSelectedShot)
             .frame(width: width)
             .accessibilityLabel("Delete this shot")
+        OutlineActionButton(title: "+ PEN", isAlert: true, fontSize: compact ? 9 : 10, action: actions.askPenalty)
+            .frame(width: width)
+            .accessibilityLabel("Add a penalty after this shot")
+            .accessibilityIdentifier(InRoundAccessibilityID.addPenalty)
         MoveShotMenu(model: model, actions: actions) {
             Text("MOVE").font(RoundFont.mono(compact ? 9 : 10)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(palette.ink)
