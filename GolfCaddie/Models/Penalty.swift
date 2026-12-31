@@ -39,8 +39,15 @@ struct Penalty: Codable, FetchableRecord, PersistableRecord, Identifiable, Equat
     var type: PenaltyType
     /// Strokes this penalty adds to the hole. Scores sum this, never the row count.
     var strokeCount: Int
+    /// When it was tapped, or just after its shot once it is given one.
     var timestamp: Date
     var notes: String?
+    /// The shot it was taken after, once the golfer says so; nil = the shot
+    /// hit before `timestamp`. Read it through `PenaltyPlacement.shot(for:in:)`.
+    var afterShotID: UUID? = nil
+    /// Where the ball went, once the golfer puts it on the map.
+    var latitude: Double? = nil
+    var longitude: Double? = nil
 }
 
 extension Penalty {

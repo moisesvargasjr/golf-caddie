@@ -189,11 +189,44 @@ final class HoleSession {
         live?.refreshCurrentHoleShots(ifActiveHoleIn: Set([target.id] + (storedHole.map { [$0.id] } ?? [])))
     }
 
-    /// Adds a penalty carrying its type's strokes (wrong ball = 2).
-    func addPenalty(_ type: PenaltyType) throws {
-        if let live, isLive { try live.addPenaltyToCurrentHole(type: type, at: Date()); return reload() }
+    /// Adds a penalty carrying its type's strokes (wrong ball = 2), after
+    /// `shotID`. Without one: on the live hole it follows the last shot hit by
+    /// now, on a past hole the last full shot.
+    func addPenalty(_ type: PenaltyType, afterShot shotID: UUID? = nil) throws {
         let id = try existingHoleID()
-        try store.insertPenalty(Penalty.make(holeID: id, type: type))
+        let shotID = shotID ?? (isLive ? nil : (shots.last { !$0.isPutt } ?? shots.last)?.id)
+        var penalty = Penalty.make(holeID: id, type: type)
+        if let shotID { penalty = PenaltyPlacement.placed(penalty, afterShot: shotID, in: shots) }
+        if let live, isLive { try live.insertPenaltyOnCurrentHole(penalty); return reload() }
+        try store.insertPenalty(penalty)
+        didWritePastHole()
+    }
+
+    /// Another kind of penalty, with that kind's strokes.
+    func setPenaltyType(_ type: PenaltyType, forPenalty id: UUID) throws {
+        try modifyPenalty(id) {
+            $0.type = type
+            $0.strokeCount = type.strokes
+        }
+    }
+
+    /// The penalty came after another shot.
+    func movePenalty(_ id: UUID, afterShot shotID: UUID) throws {
+        let shots = shots
+        try modifyPenalty(id) { $0 = PenaltyPlacement.placed($0, afterShot: shotID, in: shots) }
+    }
+
+    /// Where the ball went. Never snapped: that is rarely where you walked.
+    func movePenalty(_ id: UUID, to coordinate: CLLocationCoordinate2D) throws {
+        try modifyPenalty(id) {
+            $0.latitude = coordinate.latitude
+            $0.longitude = coordinate.longitude
+        }
+    }
+
+    private func modifyPenalty(_ id: UUID, _ change: (inout Penalty) -> Void) throws {
+        if let live, isLive { try live.modifyPenaltyOnCurrentHole(id: id, change); return reload() }
+        try store.modifyPenalty(id, change)
         didWritePastHole()
     }
 

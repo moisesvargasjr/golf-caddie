@@ -809,6 +809,7 @@ final class RoundController {
         guard let shot = currentHoleShots.first(where: { $0.id == id }) else { return }
         try ShotRepository.deleteAndRenumber(shot)
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
     }
 
     /// Re-pull the live hole's strokes and penalties after an out-of-band edit (a stroke moved
@@ -842,14 +843,26 @@ final class RoundController {
     /// consumers (the shot list, the score) wouldn't see the new penalty
     /// until something else rebuilt them.
     func addPenaltyToCurrentHole(type: PenaltyType, at timestamp: Date = Date()) throws {
-        guard case let .active(_, hole) = state else {
-            throw GlassesError.noActiveHole
-        }
+        guard let hole = currentHole else { throw GlassesError.noActiveHole }
         // Strokes come from the type (wrong ball = 2). A late-delivered watch
-        // penalty keeps its tap time.
-        let penalty = Penalty.make(holeID: hole.id, type: type, at: timestamp)
+        // penalty keeps its tap time, which puts it after the right shot even
+        // when that shot arrives later still.
+        try insertPenaltyOnCurrentHole(Penalty.make(holeID: hole.id, type: type, at: timestamp))
+    }
+
+    func insertPenaltyOnCurrentHole(_ penalty: Penalty) throws {
+        guard case .active = state else { throw GlassesError.noActiveHole }
         try PenaltyRepository.insert(penalty)
-        currentHolePenalties.append(penalty)
+        currentHolePenalties = (currentHolePenalties + [penalty]).sorted { $0.timestamp < $1.timestamp }
+    }
+
+    /// Change one penalty on the active hole: its type, shot or spot.
+    func modifyPenaltyOnCurrentHole(id: UUID, _ change: (inout Penalty) -> Void) throws {
+        guard case .active = state, let changed = try PenaltyRepository.modify(id, change) else {
+            throw HoleEditError.notFound
+        }
+        currentHolePenalties = currentHolePenalties.map { $0.id == id ? changed : $0 }
+            .sorted { $0.timestamp < $1.timestamp }
     }
 
     // MARK: - Live-hole editing (HoleSession routes here for the live hole)
@@ -882,6 +895,7 @@ final class RoundController {
         let shot = try ShotRepository.insertShot(at: coordinate, holeID: hole.id, club: club,
                                                  anchors: anchors, now: Date())
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         return shot
     }
 
@@ -890,6 +904,7 @@ final class RoundController {
         guard case let .active(_, hole) = state else { throw GlassesError.noActiveHole }
         try ShotRepository.setPuttCount(putts, holeID: hole.id, putterID: resolvedPutter()?.id)
         currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+        currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
     }
 
     /// Hand score on the live hole (casual Finish). Updates `state` so the
@@ -916,6 +931,7 @@ final class RoundController {
         case let (shot?, nil):
             try ShotRepository.deleteAndRenumber(shot)
             currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+            currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         case let (nil, penalty?):
             try PenaltyRepository.delete(penalty)
             currentHolePenalties.removeLast()
@@ -926,6 +942,7 @@ final class RoundController {
             } else {
                 try ShotRepository.deleteAndRenumber(shot)
                 currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+                currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
             }
         }
     }
@@ -934,6 +951,7 @@ final class RoundController {
         try ShotRepository.deleteAndRenumber(shot)
         if case let .active(_, hole) = state, shot.holeID == hole.id {
             currentHoleShots = (try? ShotRepository.shotsForHole(hole.id)) ?? []
+            currentHolePenalties = (try? PenaltyRepository.penaltiesForHole(hole.id)) ?? []
         }
     }
 

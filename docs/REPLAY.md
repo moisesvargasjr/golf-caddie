@@ -20,6 +20,8 @@ menu ("Replay round"). It only reads; nothing is written to the database.
 
 - A shot ends where the next one was hit from. The last full shot ends at the first placed putt, or else
   at the green, dashed and with "~" because that end is a guess.
+- A penalty follows its shot (`PenaltyPlacement`). When the golfer has put it on the map, that shot flies to
+  the spot and the next one starts from the drop; otherwise it is only in the list.
 - One step is 1.7 s at 1×, the ball moving for the first 65%. A finished hole is held for 1.8 s.
 - Auto goes to the green once every ball about to move starts within 36 yd of it.
 - When the camera moves by itself the clock waits. Panning or pinching keeps your view until the next hole

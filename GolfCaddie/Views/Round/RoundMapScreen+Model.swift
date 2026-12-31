@@ -11,7 +11,6 @@ extension RoundMapScreen {
 
     func panelModel(layout: RoundMapLayout) -> RoundPanelModel {
         let shots = session?.shots ?? []
-        let penalties = session?.penalties ?? []
         // The hole's own par, else the linked course's (a hole with no row
         // yet — late start, untracked in review — has yards but no par).
         let par = session?.par ?? curatedPar(holeNumber)
@@ -51,9 +50,8 @@ extension RoundMapScreen {
             isMarking: isMarking,
             resultText: RoundMapFormat.resultLine(score: session?.score, par: par, putts: session?.putts),
             shotRows: shotRows(shots, isLive: isViewingLive),
-            penaltyRows: penalties.map {
-                PenaltyRowModel(id: $0.id, title: Self.penaltyTitle($0.type), strokes: $0.strokeCount)
-            },
+            penaltyRows: penaltyRows(),
+            penaltyForm: penaltyForm(),
             nextShotText: isViewingLive && mode.tracksShots
                 ? "\(shots.count + 1) · \(live?.currentClub?.shortName ?? "—") · NEXT" : nil,
             selectedShotTitle: selected.map { selectedTitle($0, in: shots) },
@@ -185,13 +183,14 @@ extension RoundMapScreen {
         }
     }
 
-    /// To the next placed shot; from the last one, to the green on a
+    /// To where its ball was lost, else the next placed shot; from the last one, to the green on a
     /// finished hole (on the live hole the ball hasn't been hit yet).
     private func distanceText(from shot: Shot, in shots: [Shot], isLive: Bool) -> String? {
         guard let start = Self.coordinate(shot) else { return nil }
+        let lost = PenaltyPlacement.spot(after: shot, penalties: session?.penalties ?? [], shots: shots)
         let index = shots.firstIndex { $0.id == shot.id } ?? shots.count
         let next = shots.dropFirst(index + 1).lazy.compactMap(Self.coordinate).first
-        let end = next ?? (isLive ? nil
+        let end = lost ?? next ?? (isLive ? nil
             : GlassesStateMapper.greenCoordinate(courseId: curatedCourseId, holeNumber: holeNumber))
         guard let end else { return nil }
         let yards = Int(Distance.yards(fromMeters: Distance.meters(from: start, to: end)).rounded())

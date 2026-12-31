@@ -35,6 +35,7 @@ struct HoleMap: UIViewRepresentable {
     /// Club tag under each pin, by shot id ("7i").
     var clubLabels: [UUID: String] = [:]
     var selectedShotID: UUID?
+    var penalties: [HoleMapPenalty] = []
     /// Walked GPS breadcrumbs for the hole (`HoleTrailSource`), drawn dotted.
     var trail: [CLLocationCoordinate2D] = []
     /// Course mode: every hole's outline.
@@ -49,6 +50,9 @@ struct HoleMap: UIViewRepresentable {
     var onMoveShot: (UUID, CLLocationCoordinate2D) -> Void = { _, _ in }
     var onLongPress: (CLLocationCoordinate2D) -> Void = { _ in }
     var onSelectShot: (UUID) -> Void = { _ in }
+    /// A penalty's marker was dropped where the ball went (not snapped).
+    var onMovePenalty: (UUID, CLLocationCoordinate2D) -> Void = { _, _ in }
+    var onSelectPenalty: (UUID) -> Void = { _ in }
     var onTapMap: () -> Void = {}
     /// The shot preview's spot moved (nil: tapped on the spot, cleared).
     var onPlanAim: (CLLocationCoordinate2D?) -> Void = { _ in }

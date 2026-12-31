@@ -32,6 +32,11 @@ enum ReplayText {
     /// "+1 WATER".
     static func row(_ penalty: ReplayPenalty) -> String { "+\(penalty.strokes) \(penalty.name.uppercased())" }
 
+    /// "Oct 23, water penalty, plus 1".
+    static func spoken(_ penalty: ReplayPenalty, name: String) -> String {
+        "\(name), \(penalty.name.lowercased()) penalty, plus \(penalty.strokes)"
+    }
+
     /// "Oct 23, shot 2, 7i, 150 yards, to the green, about".
     static func spoken(_ event: ReplayEvent, name: String, units: Units) -> String {
         switch event.kind {

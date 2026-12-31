@@ -94,6 +94,7 @@ extension ShotRepository {
         let position = ShotInsertOrdering.position(for: placed, among: existing, anchors: anchors)
         shot.sequenceNumber = position
         shot.timestamp = ShotInsertOrdering.timestamp(forPosition: position, among: existing, now: now)
+        try Database.shared.write { db in try PenaltyRepository.nameShots(holeID: holeID, db) }
         try insertShot(shot, at: position)
         return shot
     }

@@ -33,6 +33,14 @@ enum InRoundAccessibilityID {
     static let backToLive = "round.backToLive"
     static let puttsQuestion = "round.puttsQuestion"
     static let penaltyQuestion = "round.penaltyQuestion"
+    static let penaltyPosition = "round.penaltyQuestion.position"
+    static let penaltyEarlier = "round.penaltyQuestion.earlier"
+    static let penaltyLater = "round.penaltyQuestion.later"
+    static let removePenalty = "round.penaltyQuestion.remove"
+    static let donePenalty = "round.penaltyQuestion.done"
+    static func penaltyOption(_ type: PenaltyType) -> String { "round.penaltyQuestion.\(type.rawValue)" }
+    static func penaltyRow(_ index: Int) -> String { "round.penalty.\(index)" }
+    static func penaltyAfter(_ shot: Int) -> String { "round.penaltyAfter.\(shot)" }
     static let handEntry = "round.handEntry"
     static let saveEntry = "round.saveEntry"
     static let selectedShot = "round.selectedShot"

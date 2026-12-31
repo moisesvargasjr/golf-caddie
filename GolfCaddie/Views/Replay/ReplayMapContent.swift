@@ -29,6 +29,8 @@ struct ReplayMapContent: Equatable {
             case event(label: String, isPutts: Bool)
             /// Where a golfer's ball lies.
             case ball
+            /// Where a ball was lost ("+1").
+            case penalty(label: String)
         }
 
         let hole: Int
@@ -71,6 +73,12 @@ struct ReplayMapContent: Equatable {
                     lines.insert(Line(hole: replay.hole, player: player, from: Point(from), to: Point(to),
                                       isDashed: event.endIsApproximate))
                 }
+            }
+            for penalty in replay.replayHole(player)?.penalties ?? [] where penalty.afterEvents <= finished {
+                guard let spot = penalty.spot else { continue }
+                markers.insert(Marker(hole: replay.hole, kind: .penalty(label: ReplayText.row(penalty)), player: player,
+                                      at: Point(spot), isPaired: isPaired,
+                                      spoken: ReplayText.spoken(penalty, name: replay.players[player].name)))
             }
             if let ball = ball(events, finished: finished, isMoving: inFlight.contains { $0.player == player }) {
                 markers.insert(Marker(hole: replay.hole, kind: .ball, player: player, at: Point(ball),
@@ -177,6 +185,7 @@ final class ReplayMarkerView: MKAnnotationView {
         label.isHidden = model.kind == .green
         flag.isHidden = model.kind != .green
         label.backgroundColor = ReplayColors.player(model.player)
+        label.textColor = ReplayColors.outline
         centerOffset = .zero
         switch model.kind {
         case .green:
@@ -189,6 +198,14 @@ final class ReplayMarkerView: MKAnnotationView {
             zPriority = .max
             label.text = nil
             size(width: Self.ballSize, height: Self.ballSize)
+        case let .penalty(text):
+            zPriority = .defaultUnselected
+            label.text = text
+            label.backgroundColor = HoleMapPenaltyView.red
+            label.textColor = HoleMapColors.paper
+            let fitted = label.sizeThatFits(CGSize(width: 160, height: Self.height)).width + 12
+            size(width: fitted, height: Self.height)
+            centerOffset = CGPoint(x: 0, y: -(Self.height / 2 + 8)) // over the ball
         case let .event(text, isPutts):
             zPriority = .defaultUnselected
             label.text = text

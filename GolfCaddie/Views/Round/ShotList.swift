@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// "This hole": one row per shot (tap to select it — then drag its pin or
-/// pick a club), penalty rows with REMOVE, and the next shot on the live hole.
+/// pick a club), each penalty under the shot it came after (tap to change it),
+/// + on the line between two shots to add one there, and the next shot on the
+/// live hole.
 struct ShotList: View {
     let model: RoundPanelModel
     let actions: RoundPanelActions
@@ -39,8 +41,17 @@ struct ShotList: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(model.shotRows) { row in shotRow(row) }
-            ForEach(model.penaltyRows) { row in penaltyRow(row) }
+            ForEach(model.shotRows) { row in
+                shotRow(row)
+                    .overlay(alignment: .bottom) {
+                        if model.offersPenaltyBetweenShots { addPenaltyButton(after: row) }
+                    }
+                    .zIndex(-Double(row.number)) // the + reaches over the row below
+                ForEach(model.penaltyRows(after: row.id)) { penalty in
+                    penaltyRow(penalty).zIndex(-Double(row.number) - 0.5)
+                }
+            }
+            ForEach(model.penaltyRows.filter { $0.afterShotID == nil }) { row in penaltyRow(row) }
             if let next = model.nextShotText {
                 Text(next)
                     .font(RoundFont.mono(11))
@@ -79,10 +90,36 @@ struct ShotList: View {
         .accessibilityHint(row.isSelected ? "Double-tap to deselect." : "Double-tap to select, then pick its club.")
     }
 
+    /// Sits on the line under a shot.
+    private func addPenaltyButton(after row: ShotRowModel) -> some View {
+        Button { actions.askPenaltyAfter(row.id) } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(palette.red)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(palette.paper))
+                .overlay(Circle().strokeBorder(palette.red, lineWidth: 1))
+                .frame(width: 60, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offset(y: 16)
+        .accessibilityLabel("Add a penalty after shot \(row.number)")
+        .accessibilityIdentifier(InRoundAccessibilityID.penaltyAfter(row.number))
+    }
+
     private func penaltyRow(_ row: PenaltyRowModel) -> some View {
         HStack {
-            Text("PEN · \(row.title)")
-            Spacer(minLength: 8)
+            Button { actions.editPenalty(row.id) } label: {
+                Text("PEN · \(row.title)")
+                    .frame(maxWidth: .infinity, minHeight: RoundChromeMetrics.minTap, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(row.title.capitalized) penalty")
+            .accessibilityHint("Double-tap to change it.")
+            .accessibilityIdentifier(InRoundAccessibilityID.penaltyRow(
+                model.penaltyRows.firstIndex(of: row) ?? 0))
             Button { actions.removePenalty(row.id) } label: {
                 Text("+\(row.strokes) · REMOVE")
                     .frame(minWidth: RoundChromeMetrics.minTap, minHeight: RoundChromeMetrics.minTap,

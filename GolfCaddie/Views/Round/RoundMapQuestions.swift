@@ -28,10 +28,13 @@ struct PenaltyOption: Identifiable, Equatable, Sendable {
         ["+\(type.strokes)", note].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Toast after picking one: "WATER · +1 on hole 8".
-    static func addedText(_ type: PenaltyType, holeNumber: Int) -> String {
+    /// Toast after picking one: "WATER · +1 after shot 2", or "… on hole 8"
+    /// without shots; how to place it once its marker is on the map.
+    static func addedText(_ type: PenaltyType, holeNumber: Int, afterShot number: Int? = nil,
+                          isOnMap: Bool = false) -> String {
         let title = all.first { $0.type == type }?.title ?? type.displayName.uppercased()
-        return "\(title) · +\(type.strokes) on hole \(holeNumber)"
+        let place = number.map { "after shot \($0)" } ?? "on hole \(holeNumber)"
+        return "\(title) · +\(type.strokes) \(place)" + (isOnMap ? " · drag its marker to the spot" : "")
     }
 }
 

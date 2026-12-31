@@ -65,6 +65,7 @@ struct RoundMapScreen: View {
     @State var isDragging = false
     @State var puttsChoice = PuttsQuestionModel.defaultPutts
     @State var teeShotChoice: TeeShotResult?
+    @State var penaltyDraft = PenaltyDraft()
     @State var entryDraft = HandScoreDraft(strokes: 4, putts: PuttsQuestionModel.defaultPutts)
     /// Casual score grid picks (Finish on the live hole, or a hole being edited).
     @State var scoreDraft = ScoreGridDraft.empty
@@ -128,6 +129,7 @@ struct RoundMapScreen: View {
         .onAppear(perform: setUp)
         .onDisappear { session?.close() }
         .onChange(of: sessionKey) { _, _ in syncSession() }
+        .onChange(of: session?.penalties.map(\.id)) { _, ids in closeQuestionIfPenaltyGone(ids ?? []) }
         .onChange(of: holeNumber) { _, _ in planAim = nil }
         .onChange(of: curatedCourseId) { _, _ in courseLinkChanged() }
         // Any writer (this screen, the card, the watch): totals and the hole
@@ -174,6 +176,7 @@ struct RoundMapScreen: View {
             shots: shots,
             clubLabels: Self.clubLabels(for: shots),
             selectedShotID: selectedShotID,
+            penalties: onCourse ? [] : penaltyPins,
             trail: trail,
             courseHoles: course?.content.outlines ?? [],
             unobstructedRect: ChromeFrames.unobstructedRect(display: display, frames: chromeBook.frames,
@@ -182,6 +185,8 @@ struct RoundMapScreen: View {
             onMoveShot: { id, coordinate in moveShot(id, to: coordinate) },
             onLongPress: { coordinate in holdToAdd(at: coordinate) },
             onSelectShot: { id in toggleSelection(id) },
+            onMovePenalty: { id, coordinate in placePenalty(id, at: coordinate) },
+            onSelectPenalty: editPenalty,
             onTapMap: { autoHide?.tapMap() },
             onPlanAim: { aim in
                 planAim = aim
@@ -309,6 +314,7 @@ struct RoundMapScreen: View {
         selectedShotID = nil
         isDragging = false
         if !isFirst { question = nil }
+        penaltyDraft = PenaltyDraft()
         entryDraft = HandScoreDraft.initial(hole: next.hole, par: next.par)
         scoreDraft = ScoreGridDraft.initial(hole: next.hole)
         trail = []
